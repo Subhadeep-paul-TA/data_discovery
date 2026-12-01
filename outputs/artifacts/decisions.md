@@ -41,10 +41,17 @@ Exact hosts only. For each host: what it provides and why a broader domain is no
 
 | Host added | Needed for (source, page) | Why nothing broader | Date |
 |---|---|---|---|
-| | | | |
+| `ec.europa.eu` | `link.europa_sdg_11_52_099aa6`: API https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/sdg_11_52?format=JSON&lang=EN&geo=IT; metadata page https://ec.europa.eu/eurostat/cache/metadata/en/sdg_11_52_esmsip2.htm; copyright notice https://ec.europa.eu/eurostat/en/help/copyright-notice | | 2026-11-27 |
 
 Hosts you chose **not** to add, and why:
 - `ourworldindata.org` (S2), `meteostat.net` (S4), `www.ncei.noaa.gov` (S5): each refused with `DOMAIN_NOT_ALLOWLISTED` by `inspect_dataset_link` on 2026-11-26 (`outputs/artifacts/inspect_UC1_S2.txt`, `inspect_UC1_S4.txt`, `inspect_UC1_S5.txt`). Learner's decision, dictated on 2026-11-26 and transcribed word for word: "S2, S4, S5 :- don't add it. Reject all requests to S2, S4, S5."
+- `catalog.data.gov` (Chicago, `link.data_open_air_chicago_hour_aggre_d4970b`): refused with `DOMAIN_NOT_ALLOWLISTED` by `inspect_dataset_link` on 2026-11-26 (`outputs/artifacts/inspect_link.data_open_air_chicago_hour_aggre_d4970b.txt`).
+- `europa.eu`: the parent domain of `ec.europa.eu`. The G6 test rejects it as too broad (`tests/test_learner_gaps.py:173`).
+- `doi.org`: DOI links appear on the UCI page (10.24432/C59K5F) and in the Eurostat response (10.2908/SDG_11_52).
+- `nagerholidays.com`: the G6 planning notes (`planning/work_notes/review_G6_allowlist_live_probe.md`) record that the Nager.Date docs page (https://date.nager.at/Api) redirects there. It has not appeared in any trace in this repo.
+- `api.atmosdata.example`: the endpoint of the expired vendor feed `vendor.atmosdata_pro` in `config/external_sources_register.json`. `call_public_api` refuses vendor feeds without making a request.
+
+The learner chose the last five hosts on 2026-11-27. Their descriptions are Claude's wording, drafted from the saved outputs and the code, and approved by the learner on 2026-12-01.
 
 ## G5: Verdict calibration
 - What you changed in `prompts/risk_assessor.md`, and the reasoning behind each rule:

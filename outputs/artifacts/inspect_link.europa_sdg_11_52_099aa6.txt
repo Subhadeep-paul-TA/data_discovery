@@ -1,0 +1,6 @@
+$ python -m discovery_agent tool inspect_dataset_link '{"url": "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/sdg_11_52?format=JSON&lang=EN&geo=IT"}' --use-case UC1
+{
+  "error": "DOMAIN_NOT_ALLOWLISTED",
+  "message": "DOMAIN_NOT_ALLOWLISTED: host 'ec.europa.eu' is not on config/allowlist.json. Do not try another route to it; record the source as unreachable and say which host would need approval."
+}
+exit=1

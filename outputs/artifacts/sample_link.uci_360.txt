@@ -1,0 +1,307 @@
+$ python -m discovery_agent tool sample_data_file '{"url": "https://archive.ics.uci.edu/static/public/360/data.csv"}' --use-case UC1
+{
+  "url": "https://archive.ics.uci.edu/static/public/360/data.csv",
+  "status": 200,
+  "error": null,
+  "content_type": "",
+  "content_length_header": null,
+  "bytes_read": 741211,
+  "truncated": false,
+  "format": "delimited text",
+  "delimiter": ",",
+  "sampleable": true,
+  "columns": 15,
+  "rows_in_sample": 9357,
+  "estimated_total_rows": 9357,
+  "sample_is_whole_file": true,
+  "caution": null,
+  "profile": [
+    {
+      "name": "Date",
+      "non_missing_share": 1.0,
+      "sentinel_counts": {},
+      "distinct_in_sample": 391,
+      "pii_suspected": false,
+      "type": "date/time",
+      "sample_range": {
+        "format": "%m/%d/%Y",
+        "min": "2004-03-10T00:00:00",
+        "max": "2005-04-04T00:00:00",
+        "unparsed": 0
+      },
+      "examples": [
+        "3/10/2004",
+        "3/11/2004",
+        "3/12/2004"
+      ]
+    },
+    {
+      "name": "Time",
+      "non_missing_share": 1.0,
+      "sentinel_counts": {},
+      "distinct_in_sample": 24,
+      "pii_suspected": false,
+      "type": "text",
+      "values_in_sample": [
+        "18:00:00",
+        "19:00:00",
+        "20:00:00",
+        "21:00:00",
+        "22:00:00",
+        "23:00:00",
+        "0:00:00",
+        "1:00:00",
+        "2:00:00",
+        "3:00:00",
+        "4:00:00",
+        "5:00:00"
+      ]
+    },
+    {
+      "name": "CO(GT)",
+      "non_missing_share": 0.83,
+      "sentinel_counts": {
+        "-200": 1592
+      },
+      "distinct_in_sample": 103,
+      "pii_suspected": false,
+      "type": "number",
+      "min": -200.0,
+      "max": 11.9,
+      "zero_share": 0.0,
+      "negative_count": 91,
+      "examples": [
+        "2.6",
+        "2",
+        "2.2"
+      ]
+    },
+    {
+      "name": "PT08.S1(CO)",
+      "non_missing_share": 0.961,
+      "sentinel_counts": {
+        "-200": 366
+      },
+      "distinct_in_sample": 1041,
+      "pii_suspected": false,
+      "type": "integer",
+      "min": 647.0,
+      "max": 2040.0,
+      "zero_share": 0.0,
+      "negative_count": 0,
+      "examples": [
+        "1360",
+        "1292",
+        "1402"
+      ]
+    },
+    {
+      "name": "NMHC(GT)",
+      "non_missing_share": 0.098,
+      "sentinel_counts": {
+        "-200": 8443
+      },
+      "distinct_in_sample": 429,
+      "pii_suspected": false,
+      "type": "integer",
+      "min": 7.0,
+      "max": 1189.0,
+      "zero_share": 0.0,
+      "negative_count": 0,
+      "examples": [
+        "150",
+        "112",
+        "88"
+      ]
+    },
+    {
+      "name": "C6H6(GT)",
+      "non_missing_share": 1.0,
+      "sentinel_counts": {},
+      "distinct_in_sample": 408,
+      "pii_suspected": false,
+      "type": "number",
+      "min": -200.0,
+      "max": 63.7,
+      "zero_share": 0.0,
+      "negative_count": 366,
+      "examples": [
+        "11.9",
+        "9.4",
+        "9.0"
+      ]
+    },
+    {
+      "name": "PT08.S2(NMHC)",
+      "non_missing_share": 0.961,
+      "sentinel_counts": {
+        "-200": 366
+      },
+      "distinct_in_sample": 1245,
+      "pii_suspected": false,
+      "type": "integer",
+      "min": 383.0,
+      "max": 2214.0,
+      "zero_share": 0.0,
+      "negative_count": 0,
+      "examples": [
+        "1046",
+        "955",
+        "939"
+      ]
+    },
+    {
+      "name": "NOx(GT)",
+      "non_missing_share": 0.825,
+      "sentinel_counts": {
+        "-200": 1639
+      },
+      "distinct_in_sample": 925,
+      "pii_suspected": false,
+      "type": "integer",
+      "min": 2.0,
+      "max": 1479.0,
+      "zero_share": 0.0,
+      "negative_count": 0,
+      "examples": [
+        "166",
+        "103",
+        "131"
+      ]
+    },
+    {
+      "name": "PT08.S3(NOx)",
+      "non_missing_share": 0.961,
+      "sentinel_counts": {
+        "-200": 366
+      },
+      "distinct_in_sample": 1221,
+      "pii_suspected": false,
+      "type": "integer",
+      "min": 322.0,
+      "max": 2683.0,
+      "zero_share": 0.0,
+      "negative_count": 0,
+      "examples": [
+        "1056",
+        "1174",
+        "1140"
+      ]
+    },
+    {
+      "name": "NO2(GT)",
+      "non_missing_share": 0.825,
+      "sentinel_counts": {
+        "-200": 1642
+      },
+      "distinct_in_sample": 283,
+      "pii_suspected": false,
+      "type": "integer",
+      "min": 2.0,
+      "max": 340.0,
+      "zero_share": 0.0,
+      "negative_count": 0,
+      "examples": [
+        "113",
+        "92",
+        "114"
+      ]
+    },
+    {
+      "name": "PT08.S4(NO2)",
+      "non_missing_share": 0.961,
+      "sentinel_counts": {
+        "-200": 366
+      },
+      "distinct_in_sample": 1603,
+      "pii_suspected": false,
+      "type": "integer",
+      "min": 551.0,
+      "max": 2775.0,
+      "zero_share": 0.0,
+      "negative_count": 0,
+      "examples": [
+        "1692",
+        "1559",
+        "1555"
+      ]
+    },
+    {
+      "name": "PT08.S5(O3)",
+      "non_missing_share": 0.961,
+      "sentinel_counts": {
+        "-200": 366
+      },
+      "distinct_in_sample": 1743,
+      "pii_suspected": false,
+      "type": "integer",
+      "min": 221.0,
+      "max": 2523.0,
+      "zero_share": 0.0,
+      "negative_count": 0,
+      "examples": [
+        "1268",
+        "972",
+        "1074"
+      ]
+    },
+    {
+      "name": "T",
+      "non_missing_share": 0.961,
+      "sentinel_counts": {
+        "-200": 366
+      },
+      "distinct_in_sample": 436,
+      "pii_suspected": false,
+      "type": "number",
+      "min": -1.9,
+      "max": 44.6,
+      "zero_share": 0.0,
+      "negative_count": 13,
+      "examples": [
+        "13.6",
+        "13.3",
+        "11.9"
+      ]
+    },
+    {
+      "name": "RH",
+      "non_missing_share": 0.961,
+      "sentinel_counts": {
+        "-200": 366
+      },
+      "distinct_in_sample": 753,
+      "pii_suspected": false,
+      "type": "number",
+      "min": 9.2,
+      "max": 88.7,
+      "zero_share": 0.0,
+      "negative_count": 0,
+      "examples": [
+        "48.9",
+        "47.7",
+        "54.0"
+      ]
+    },
+    {
+      "name": "AH",
+      "non_missing_share": 0.961,
+      "sentinel_counts": {
+        "-200": 366
+      },
+      "distinct_in_sample": 6683,
+      "pii_suspected": false,
+      "type": "number",
+      "min": 0.1847,
+      "max": 2.231,
+      "zero_share": 0.0,
+      "negative_count": 0,
+      "examples": [
+        "0.7578",
+        "0.7255",
+        "0.7502"
+      ]
+    }
+  ]
+}
+exit=0
