@@ -1,0 +1,149 @@
+{
+  "source_id": "internal.clinic.patient_visits",
+  "kind": "internal",
+  "title": "Clinic visits (one row per patient visit)",
+  "location": "azure://valdena-health/clinic/patient_visits",
+  "status": "active",
+  "summary": "Patient-level clinic visit table with one row per visit. Each row holds a pseudonymised patient key, visit timestamp, five-year age band, patient postcode and diagnosis code. The catalog gives coverage from 2019-01-01, open-ended, with about 900,000 rows and a daily refresh. It is classified restricted and flagged as containing PII. The Data Protection Office wiki policy says it may not be used for this analysis, so it is the only candidate for N5 and is recorded here so N5 can be marked excluded.",
+  "schema": {
+    "documented": "structured",
+    "fields": [
+      {
+        "name": "patient_key",
+        "type": "string",
+        "unit": null,
+        "description": "Pseudonymised patient key",
+        "pii": true
+      },
+      {
+        "name": "visit_ts",
+        "type": "timestamp",
+        "unit": null,
+        "description": "Visit time",
+        "pii": false
+      },
+      {
+        "name": "age_band",
+        "type": "string",
+        "unit": null,
+        "description": "Five-year age band",
+        "pii": true
+      },
+      {
+        "name": "postcode",
+        "type": "string",
+        "unit": null,
+        "description": "Patient postcode",
+        "pii": true
+      },
+      {
+        "name": "diagnosis_code",
+        "type": "string",
+        "unit": null,
+        "description": "Diagnosis code",
+        "pii": false
+      }
+    ],
+    "field_count": 5,
+    "notes": "Schema is taken from the catalog columns only. The table was not sampled, so types and value sets were not checked against data. The diagnosis code system (for example ICD) is not stated."
+  },
+  "temporal": {
+    "start": "2019-01-01",
+    "end": null,
+    "open_ended": true,
+    "grain": "event",
+    "refresh_cadence": "daily",
+    "metadata_last_updated": "2026-10-14"
+  },
+  "spatial": {
+    "coverage": [
+      "IT"
+    ],
+    "code_system": "Patient postcode (format not documented); no district or city code is listed in the columns",
+    "notes": "The use case places the client in northern Italy. The catalog states no geographic coverage. Postcode is flagged personal data and must not leave the clinic systems, so it cannot serve as a join key for analysis."
+  },
+  "ownership": {
+    "owner": "Clinical Records",
+    "steward": "Marta Greco",
+    "publisher": null
+  },
+  "licence": {
+    "name": "internal",
+    "url": null,
+    "commercial_use": "not_applicable",
+    "mixed_sources": null,
+    "attribution_text": null,
+    "agreement_status": null,
+    "evidence": "Internal source. Catalog entry clinic.patient_visits states no licence. Use is governed by the wiki page clinic_data_policy."
+  },
+  "access": {
+    "method": "warehouse_sql",
+    "auth_required": true,
+    "request_process": "Data Protection Office approval",
+    "reachable": null,
+    "approx_size_bytes": null,
+    "classification": "restricted"
+  },
+  "declared_metadata": {
+    "classification": "restricted",
+    "contains_pii": true,
+    "status": "active",
+    "grain": "event",
+    "refresh_cadence": "daily",
+    "last_refreshed": "2026-10-14",
+    "row_count_approx": 900000,
+    "domain": "Clinical",
+    "temporal_coverage": {
+      "start": "2019-01-01",
+      "end": null
+    },
+    "catalog_exported_at": "2026-10-14T06:00:00Z"
+  },
+  "documentation_excerpts": [
+    "Wiki clinic_data_policy (Data Protection Office, last edited 2025-02-01): \"Patient-level visit records (`clinic.patient_visits`) may not be used for this analysis.\"",
+    "Wiki clinic_data_policy: \"Only daily counts by district (`clinic.resp_visits_daily`) may be used for this purpose.\"",
+    "Wiki clinic_data_policy: \"Patient postcode and age band are personal data. They must not leave the clinic systems for analysis.\"",
+    "Catalog description: \"One row per patient visit, with age band, postcode and diagnosis code.\""
+  ],
+  "quality_notes": [
+    "Catalog vs wiki: the catalog (exported 2026-10-14) shows status active and a request route of \"Data Protection Office approval\", and says nothing about a use restriction. The wiki clinic_data_policy (last edited 2025-02-01) says patient-level records \"may not be used for this analysis\". The wiki is more specific, so the restriction stands for this use case. The wiki is older than the catalog export, and no later edit lifting the restriction was found.",
+    "The table cannot serve N5 for this analysis under the DPO policy. It also should not be used to rebuild N4 counts. Only clinic.resp_visits_daily is permitted for that purpose, per the wiki.",
+    "The catalog records no consent or lawful basis for secondary use, so these are unknown.",
+    "Postcode and age band are flagged PII in the catalog. The wiki says they must not leave the clinic systems. patient_key is flagged PII even though it is described as pseudonymised.",
+    "Quality (missing values, duplicates, coding consistency) was not assessed. The table was deliberately not sampled."
+  ],
+  "provenance": [
+    {
+      "claim": "Catalog fields: owner, steward, status, classification, contains_pii, grain, coverage start, refresh cadence, last refreshed, location, access method and request process, row count and columns",
+      "evidence": "get_catalog_entry('clinic.patient_visits')"
+    },
+    {
+      "claim": "Wiki clinic_data_policy is the only backlink to the entry",
+      "evidence": "get_catalog_entry('clinic.patient_visits') wiki_backlinks: ['clinic_data_policy']"
+    },
+    {
+      "claim": "Patient-level records may not be used for this analysis. Only daily counts by district may be used. Postcode and age band must not leave the clinic systems.",
+      "evidence": "read_wiki_page('clinic_data_policy'), owner Data Protection Office, last_edited 2025-02-01"
+    },
+    {
+      "claim": "Licence is internal and commercial use is not applicable",
+      "evidence": "Internal source rule from the profiler role. No licence field in the catalog entry."
+    },
+    {
+      "claim": "The table was not sampled",
+      "evidence": "Candidate brief ('Do not sample it') and the DPO policy in wiki clinic_data_policy. No sample_data_file call was made."
+    }
+  ],
+  "unknowns": [
+    "Consent or lawful basis for secondary use of the data",
+    "Whether the DPO policy (2025-02-01) has been revised since, or whether any approval route exists for this use case",
+    "Geographic coverage and postcode format",
+    "Diagnosis code system and how respiratory visits would be identified",
+    "Data quality: missing values, duplicates and coding changes over time",
+    "Whether the 2019-01-01 start date is complete for every clinic",
+    "Size in bytes (only an approximate row count of 900,000 is stated)",
+    "Whether the warehouse location is currently reachable. No access probe was made."
+  ],
+  "canonical_ref": null,
+  "sample_findings": []
+}

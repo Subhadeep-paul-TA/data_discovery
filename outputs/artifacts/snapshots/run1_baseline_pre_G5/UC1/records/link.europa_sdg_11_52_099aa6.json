@@ -1,0 +1,154 @@
+{
+  "source_id": "link.europa_sdg_11_52_099aa6",
+  "kind": "dataset_link",
+  "title": "Eurostat sdg_11_52: Premature deaths due to exposure to fine particulate matter (PM2.5), Italy",
+  "location": "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/sdg_11_52?format=JSON&lang=EN&geo=IT",
+  "canonical_ref": "ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/sdg_11_52?format=JSON&geo=IT&lang=EN",
+  "status": "active",
+  "summary": "Eurostat SDG indicator sdg_11_52, served as JSON-stat 2.0 and filtered to Italy (geo=IT). It gives annual national premature deaths attributed to PM2.5 exposure, as a count (NR) and a rate (RT). It has 18 annual time points between 2005 and 2023 (2006 is absent) and 36 cells, with none missing. It is national yearly context only and cannot support hourly, district or patient-level analysis.",
+  "schema": {
+    "documented": "structured",
+    "fields": [
+      {
+        "name": "freq",
+        "type": "dimension (size 1)",
+        "unit": null,
+        "description": "A: Annual",
+        "pii": false
+      },
+      {
+        "name": "airpol",
+        "type": "dimension (size 1)",
+        "unit": null,
+        "description": "PM2_5: Particulates < 2.5µm",
+        "pii": false
+      },
+      {
+        "name": "effect",
+        "type": "dimension (size 1)",
+        "unit": null,
+        "description": "PMD: Premature death",
+        "pii": false
+      },
+      {
+        "name": "unit",
+        "type": "dimension (size 2)",
+        "unit": null,
+        "description": "NR: Number; RT: Rate (the rate's denominator is not stated in the summary)",
+        "pii": false
+      },
+      {
+        "name": "geo",
+        "type": "dimension (size 1)",
+        "unit": null,
+        "description": "IT: Italy",
+        "pii": false
+      },
+      {
+        "name": "time",
+        "type": "dimension (size 18)",
+        "unit": "year",
+        "description": "2005, 2007-2023",
+        "pii": false
+      },
+      {
+        "name": "value",
+        "type": "number",
+        "unit": "per unit dimension (count or rate)",
+        "description": "Observation value, one per unit x time cell",
+        "pii": false
+      }
+    ],
+    "field_count": 7,
+    "notes": "JSON-stat cube with 6 dimensions plus values. Expected cells 36 = 2 units x 18 years; value_count 36; no status flags."
+  },
+  "temporal": {
+    "start": "2005-01-01",
+    "end": "2023-12-31",
+    "open_ended": false,
+    "grain": "annual",
+    "refresh_cadence": null,
+    "metadata_last_updated": "2025-12-09T11:00:00+0100"
+  },
+  "spatial": {
+    "coverage": [
+      "IT"
+    ],
+    "code_system": "Eurostat geo codes (ISO2-compatible for Italy: IT)",
+    "notes": "The request filters to Italy only, at national level. There is no regional or district breakdown in this response."
+  },
+  "ownership": {
+    "owner": "Eurostat (European Commission)",
+    "steward": null,
+    "publisher": "ESTAT (JSON-stat 'source' field)"
+  },
+  "licence": {
+    "name": "Eurostat free re-use policy: re-use for commercial or non-commercial purposes authorised with source acknowledgement (CC BY 4.0 is stated for the website's editorial content)",
+    "url": "https://ec.europa.eu/eurostat/web/main/help/copyright-notice",
+    "commercial_use": "yes",
+    "mixed_sources": false,
+    "attribution_text": "Acknowledge Eurostat as the source and indicate any changes made.",
+    "agreement_status": null,
+    "evidence": "probe_url on https://ec.europa.eu/eurostat/web/main/help/copyright-notice: 'Reuse of statistical data, metadata, publications, and other dissemination tools published on this website for commercial or non-commercial purposes is authorised provided the source is acknowledged.' The notice says CC BY 4.0 applies to editorial content. The JSON-stat response itself carried no licence field (inspect_dataset_link found no licence evidence)."
+  },
+  "access": {
+    "method": "rest_api",
+    "auth_required": false,
+    "request_process": "Public GET on the Eurostat dissemination API (JSON-stat 2.0), no credentials needed.",
+    "reachable": true,
+    "approx_size_bytes": 5827,
+    "classification": "public"
+  },
+  "declared_metadata": {
+    "label": "Premature deaths due to exposure to fine particulate matter (PM2.5)",
+    "updated": "2025-12-09T11:00:00+0100",
+    "source": "ESTAT",
+    "expected_cells": 36,
+    "value_count": 36,
+    "missing_cells": 0,
+    "status_counts": {},
+    "warnings": []
+  },
+  "documentation_excerpts": [
+    "Reuse of statistical data, metadata, publications, and other dissemination tools published on this website for commercial or non-commercial purposes is authorised provided the source is acknowledged.",
+    "There is no special procedure or requirement for a written licence. Just download the material and use it, unless the material is listed in the exceptions above.",
+    "These general principles can be subject to conditions which may be specified in individual copyright notices."
+  ],
+  "quality_notes": [
+    "Year 2006 is missing from the time dimension (2005, then 2007-2023). Its absence is in the cube itself rather than shown as a missing cell, so missing_cells = 0 hides it.",
+    "The latest data year is 2023 and the cube was last updated 2025-12-09. Nothing in the source covers 2024-2025, so the production window (2024-01-01 to 2025-12-31) is not covered.",
+    "Of the prototype window (2004-03-10 to 2005-04-04), only the 2005 annual value overlaps, and that is a full-year figure. It is national context rather than an hourly or sub-annual series.",
+    "Values are modelled national estimates of attributable deaths, not measured counts. This is an inference from the indicator's name and is not stated in the files read, so the methodology is unconfirmed.",
+    "The 'time' labels in the summary were truncated to the first 10 years. The full list of 18 time values was confirmed from the summary's time.values.",
+    "The licence for the data is stated in the general copyright notice, not in the JSON-stat response. The notice says individual copyright notices may add conditions, and none specific to sdg_11_52 was read. The exceptions list includes third-party material and data for non-EU/EFTA countries, which does not apply to Italy.",
+    "No data sample was taken. The metadata summary covers the full 36-cell response, which is only 5,827 bytes."
+  ],
+  "provenance": [
+    {
+      "claim": "Link type is JSON-stat; label, updated date, 36/36 cells, time 2005-2023, geo IT, 2 units; content-length 5827",
+      "evidence": "inspect_dataset_link url=https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/sdg_11_52?format=JSON&lang=EN&geo=IT"
+    },
+    {
+      "claim": "Dimensions, the full list of 18 time values (2006 absent), no missing cells, no warnings or status flags",
+      "evidence": "summarize_jsonstat url=https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/sdg_11_52?format=JSON&lang=EN&geo=IT"
+    },
+    {
+      "claim": "Licence and reuse terms: commercial and non-commercial reuse authorised with source acknowledgement; CC BY 4.0 for editorial content",
+      "evidence": "probe_url url=https://ec.europa.eu/eurostat/web/main/help/copyright-notice"
+    },
+    {
+      "claim": "Canonical reference copied from the link inspection",
+      "evidence": "inspect_dataset_link canonical_ref field"
+    }
+  ],
+  "unknowns": [
+    "Refresh cadence of sdg_11_52 (only the last-updated timestamp 2025-12-09 was found)",
+    "Whether a dataset-specific copyright notice or condition exists for sdg_11_52",
+    "Methodology, upstream data provider (for example the EEA) and denominator of the rate unit (RT)",
+    "Why 2006 is absent",
+    "Whether 2024 or 2025 values will be published, and when",
+    "Named steward or contact for the dataset",
+    "Whether the license is formally CC BY 4.0 for the statistical data, since the notice only names CC BY 4.0 for editorial content"
+  ],
+  "sample_findings": []
+}

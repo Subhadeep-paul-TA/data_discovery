@@ -1,0 +1,130 @@
+{
+  "flags": {
+    "api.open_meteo_archive": [
+      {
+        "code": "LIC-ATTRIBUTION",
+        "evidence": "Licence 'CC BY 4.0' requires attribution",
+        "raised_by": "rule:rule_licence"
+      },
+      {
+        "code": "LIC-MIXED",
+        "evidence": "Record states that parts come from upstream providers with different terms",
+        "raised_by": "rule:rule_licence"
+      }
+    ],
+    "internal.airq.station_readings": [
+      {
+        "code": "ACC-RESTRICTED",
+        "evidence": "auth_required=True, classification=internal, process='Request to the Environment Monitoring Unit'",
+        "raised_by": "rule:rule_access"
+      }
+    ],
+    "internal.clinic.patient_visits": [
+      {
+        "code": "ACC-RESTRICTED",
+        "evidence": "auth_required=True, classification=restricted, process='Data Protection Office approval'",
+        "raised_by": "rule:rule_access"
+      },
+      {
+        "code": "GOV-PII",
+        "evidence": "PII fields: ['patient_key', 'age_band', 'postcode']",
+        "raised_by": "rule:rule_pii"
+      }
+    ],
+    "internal.clinic.resp_visits_daily": [
+      {
+        "code": "ACC-RESTRICTED",
+        "evidence": "auth_required=True, classification=internal, process='Request to Clinical Analytics'",
+        "raised_by": "rule:rule_access"
+      }
+    ],
+    "internal.traffic.hourly_counts": [
+      {
+        "code": "ACC-RESTRICTED",
+        "evidence": "auth_required=True, classification=internal, process='Request to the Mobility Office'",
+        "raised_by": "rule:rule_access"
+      }
+    ],
+    "link.data_open_air_chicago_hour_aggre_d4970b": [
+      {
+        "code": "LIC-UNKNOWN",
+        "evidence": "No licence established. Evidence field: 'No licence evidence obtained. inspect_dataset_link was refused (DOMAIN_NOT_ALLOWLISTED), and no portal licence is assumed.'",
+        "raised_by": "rule:rule_licence"
+      },
+      {
+        "code": "ACC-UNREACHABLE",
+        "evidence": "Record states the source could not be reached or restored",
+        "raised_by": "rule:rule_access"
+      }
+    ],
+    "link.europa_sdg_11_52_099aa6": [
+      {
+        "code": "LIC-NONCOMMERCIAL",
+        "evidence": "Licence \"Eurostat free re-use policy: re-use for commercial or non-commercial purposes authorised with source acknowledgement (CC BY 4.0 is stated for the website's editorial content)\" restricts commercial use",
+        "raised_by": "rule:rule_licence"
+      },
+      {
+        "code": "COV-PARTIAL-WINDOW",
+        "evidence": "Source dates 2005-01-01..2023-12-31 cover less than 95% of: prototype 2004-03-10..2005-04-04: 94 of 391 days (24.0%); production 2024-01-01..2025-12-31: 0 of 731 days (0.0%)",
+        "raised_by": "rule:rule_temporal_coverage"
+      }
+    ],
+    "link.githubusercontent_datapackage_js_f47f87": [
+      {
+        "code": "LIC-UNKNOWN",
+        "evidence": "No licence established. Evidence field: \"No licence found. The datapackage.json has no licence field and the repo README has none. The repo LICENSE file returned 404 (probe_url raw.githubusercontent.com/owid/owid-datasets/master/LICENSE). The upstream provider's site www.stateofglobalair.org was refused by the allowlist (DOMAIN_NOT_ALLOWLISTED), so its terms could not be read. The upstream GBD/IHME data may carry its own terms; this is not established.\"",
+        "raised_by": "rule:rule_licence"
+      },
+      {
+        "code": "GOV-DEPRECATED",
+        "evidence": "status='archived'",
+        "raised_by": "rule:rule_status"
+      },
+      {
+        "code": "FRS-STALE",
+        "evidence": "Data end 2015-12-31 is more than 5 years before the as-of date 2026-10-15 (cut-off 2021-10-15). Source dates 1990-01-01..2015-12-31; target window(s): prototype 2004-03-10..2005-04-04: 391 of 391 days (100.0%)",
+        "raised_by": "rule:rule_temporal_coverage"
+      }
+    ],
+    "link.uci_360": [
+      {
+        "code": "LIC-ATTRIBUTION",
+        "evidence": "Licence 'CC BY 4.0' requires attribution",
+        "raised_by": "rule:rule_licence"
+      },
+      {
+        "code": "FRS-STALE",
+        "evidence": "Data end 2005-04-04 is more than 5 years before the as-of date 2026-10-15 (cut-off 2021-10-15). Source dates 2004-03-10..2005-04-04; target window(s): prototype 2004-03-10..2005-04-04: 391 of 391 days (100.0%)",
+        "raised_by": "rule:rule_temporal_coverage"
+      },
+      {
+        "code": "DQ-METADATA-CONTRADICTION",
+        "evidence": "declared_metadata.has_missing_values is 'no', but documentation_excerpts[0] describes missing values ('Missing values'): 'Missing values are tagged with -200 value.'",
+        "raised_by": "rule:rule_metadata_contradiction"
+      }
+    ],
+    "vendor.atmosdata_pro": [
+      {
+        "code": "LIC-UNKNOWN",
+        "evidence": "No licence established. Evidence field: 'list_external_register: sources[id=vendor.atmosdata_pro] fields agreement_status, agreement_detail, approved_purposes. terms_url and docs_url are null, so no licence or terms text exists to read.'",
+        "raised_by": "rule:rule_licence"
+      },
+      {
+        "code": "LIC-AGREEMENT-NOT-ACTIVE",
+        "evidence": "Vendor feed with agreement_status='expired. contract ad-2021-114 ran 2022-01-01 to 2025-12-31. renewal is waiting on procurement and no signed renewal is on file. approved_purposes is empty.'",
+        "raised_by": "rule:rule_agreement"
+      },
+      {
+        "code": "ACC-RESTRICTED",
+        "evidence": "auth_required=True, classification=None, process=\"Needs a signed renewal through Procurement, then a new API key. Legal sign-off on approved purposes would also be needed before any use. This is inferred from the register's agreement_detail, not from a documented process.\"",
+        "raised_by": "rule:rule_access"
+      },
+      {
+        "code": "ACC-UNREACHABLE",
+        "evidence": "Record states the source could not be reached or restored",
+        "raised_by": "rule:rule_access"
+      }
+    ]
+  },
+  "warnings": []
+}

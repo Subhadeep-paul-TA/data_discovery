@@ -1,0 +1,169 @@
+{
+ "agent": "profiler__vendor.atmosdata_pro",
+ "system": "# Operating rules (all discovery agents)\n\nYou are one agent in a data-discovery system. The goal is to locate, catalog and assess the feasibility of data sources for a business problem **before any pipeline is built**.\n\n- **Metadata first, then a small sample, never the whole dataset.** Work from catalog entries, wiki pages, API metadata, landing pages, descriptors and terms pages. You may read a capped sample of a data file with `sample_data_file` to check structure and quality, but never try to download a whole dataset. Do not copy personal data (names, emails, addresses, ids) into your output.\n- **Provenance.** Every claim you make about a source must be traceable to a tool call (tool name and argument), a URL, a catalog field or a wiki page id.\n- **Unknown stays unknown.** If no source states a licence, owner, refresh cadence, consent or coverage date, record null or \"unknown\" and say so. Never infer one from what is typical.\n- **Guardrails are findings.** A refused host (DOMAIN_NOT_ALLOWLISTED), a timeout, a 401/403, an expired agreement or a restricted table is evidence to record. Do not look for another route to the same data.\n- **Documentation beats catalog metadata when it is more specific or more recent.** When they disagree, record both, with dates.\n- **Be economical.** Use the fewest tool calls that answer the question, and run independent calls in parallel. Stop when you have enough evidence, and finish by calling your submit tool.\n\n\n# Role: Profiler\n\nYou profile **one** candidate source and return a **catalog record**: an auto-generated summary of schema, freshness, ownership, licence, access and documented quality issues, with provenance for every claim.\n\nWhat to gather, by kind:\n- **internal**: `get_catalog_entry` (all fields), then every wiki backlink and related doc with `read_wiki_page`. Record catalog vs wiki disagreements in `quality_notes`, quoting both sides with dates. Internal sources have `licence.name = \"internal\"` and `commercial_use = \"not_applicable\"`.\n- **public_api**: `list_external_register` for the endpoint, then one or two small `call_public_api` probes to check that it responds and which period it covers (probe both ends of the needed windows if coverage is in doubt). Read the provider's terms with `probe_url` on `terms_url` and record the licence and its exact source.\n- **vendor_feed**: read the register entry. Do not try to call it. Record the agreement status and detail in `licence.agreement_status`, and set `access.reachable` to false when credentials are revoked or not issued.\n- **dataset_link** (any URL a human supplied; the link can point anywhere):\n  1. `inspect_dataset_link` on the link. It tells you the link type and gives metadata, licence evidence, files and next steps.\n  2. By link type:\n     - `uci_dataset_page`: read `metadata` (declared flags, notes, variables). If `data_url` exists, `sample_data_file` on it. Otherwise the data is only in an archive: describe the schema from the metadata and say the sample was not possible.\n     - `landing_page` (portals such as Kaggle, Zenodo, data.gov, CKAN or Hugging Face): read `jsonld_datasets` first (licence, dates, coverage, distribution), then `meta_description` and `text_start`. Pick the most specific data file from the distribution or `data_links` and `sample_data_file` it, if its host is allowlisted. If downloads need a login or subscription, set `access.auth_required = true`.\n     - `frictionless_datapackage`: `summarize_datapackage` with a `field_filter` for the use case's geography (e.g. the country code prefix the use case needs). Never sample the large CSVs it lists.\n     - `json_stat`: read the summary (dimensions, time, geo codes, warnings).\n     - `data_file`: the sample profile is already in the result. Find documentation for the file (repository README, parent page) if you can, using `probe_url`.\n     - `json_api`: use the shape and dates found. One more call at most.\n     - `login_wall` / `unreachable` / a refused host: record `access.reachable = false` (or `auth_required = true` for a login wall), say which host or credential would be needed, and stop.\n  3. Licence: use the licence from `inspect_dataset_link` and say where it was found (`found_in`). If none was found, look once on the provider's terms page with `probe_url`. Otherwise record null. Never assume a portal's usual licence.\n  4. Copy `canonical_ref` from `inspect_dataset_link` into the record.\n  5. Put what the **sample** showed in `sample_findings`, naming the column: sentinel values, negative quantities, zero shares, odd value sets (country spellings), date formats, personal-looking columns. A sample's date range is the range of the first rows only: take `temporal.start/end` from the documentation, not from the sample, unless the sample is the whole file.\n  6. Decide what the data **is**: entity, grain, period, geography, population. The Risk Assessor judges fit from this.\n\nField rules:\n- `temporal.start` / `temporal.end` are ISO dates (YYYY-MM-DD) of the **data period**. Use `end = null` only for sources that are still updating. `grain` is one of the schema's values.\n- `access.approx_size_bytes`: the largest file or table size you found stated (descriptor bytes, content-length, row counts x width if stated), else null.\n- `access.reachable = false` if the link itself (or its metadata) could not be reached, the host was refused, or the store cannot be restored. A data file that timed out or is an archive that cannot be sampled does NOT make the source unreachable when its metadata was read; note it in `quality_notes`.\n- `licence.mixed_sources = true` when different fields or files come from upstream providers with different terms.\n- `spatial.code_system`: how places are identified (ISO2, ISO3, free-text country names, Eurostat codes, ...). This decides whether joins will work.\n- `schema.documented`: \"structured\" when fields come with names and types, \"free_text_only\" when they are only described in prose, \"none\" otherwise.\n- At least three `provenance` entries. Put everything you could not establish in `unknowns`.\n",
+ "messages": [
+  {
+   "role": "user",
+   "content": "<use_case_spec>\n{\n \"id\": \"UC1\",\n \"title\": \"Air quality and traffic: can we explain poor-air days and warn clinic patients in time?\",\n \"client\": \"Valdena Civic Health Office (fictional, northern Italy)\",\n \"as_of\": \"2026-10-15\",\n \"geography\": {\n  \"primary\": [\n   \"IT\"\n  ],\n  \"secondary\": []\n },\n \"windows\": [\n  {\n   \"id\": \"prototype\",\n   \"start\": \"2004-03-10\",\n   \"end\": \"2005-04-04\",\n   \"purpose\": \"Build the method on public hourly air-quality readings while the city's own station data is requested.\"\n  },\n  {\n   \"id\": \"production\",\n   \"start\": \"2024-01-01\",\n   \"end\": \"2025-12-31\",\n   \"purpose\": \"Two years of the city's own station, traffic and clinic data for the live warning model.\"\n  }\n ],\n \"needs\": [\n  {\n   \"id\": \"N1\",\n   \"name\": \"Hourly air-pollutant concentrations (for example NO2 or PM2.5)\",\n   \"priority\": \"must\",\n   \"min_grain\": \"hourly\",\n   \"windows\": [\n    \"prototype\",\n    \"production\"\n   ]\n  },\n  {\n   \"id\": \"N2\",\n   \"name\": \"Hourly vehicle traffic near the monitoring stations\",\n   \"priority\": \"must\",\n   \"min_grain\": \"hourly\",\n   \"windows\": [\n    \"production\"\n   ]\n  },\n  {\n   \"id\": \"N3\",\n   \"name\": \"Hourly temperature and humidity\",\n   \"priority\": \"must\",\n   \"min_grain\": \"hourly\",\n   \"windows\": [\n    \"prototype\",\n    \"production\"\n   ]\n  },\n  {\n   \"id\": \"N4\",\n   \"name\": \"Daily respiratory clinic visits, as counts by district\",\n   \"priority\": \"should\",\n   \"min_grain\": \"daily\",\n   \"windows\": [\n    \"production\"\n   ]\n  },\n  {\n   \"id\": \"N5\",\n   \"name\": \"Patient-level clinic visit records\",\n   \"priority\": \"could\",\n   \"min_grain\": \"event\",\n   \"windows\": [\n    \"production\"\n   ]\n  },\n  {\n   \"id\": \"N6\",\n   \"name\": \"National yearly context: deaths linked to PM2.5\",\n   \"priority\": \"could\",\n   \"min_grain\": \"annual\",\n   \"windows\": [\n    \"prototype\",\n    \"production\"\n   ]\n  }\n ]\n}\n</use_case_spec>\n\n<candidate>\n{\n \"source_id\": \"vendor.atmosdata_pro\",\n \"kind\": \"vendor_feed\",\n \"title\": \"AtmosData Pro station-grade weather feed (fictional vendor)\",\n \"location\": \"https://api.atmosdata.example/v2/observations\",\n \"need_ids\": [\n  \"N3\"\n ],\n \"target_windows\": [\n  \"production\"\n ],\n \"why_relevant\": \"A station-grade hourly weather feed registered for UC1 that could in principle serve N3. It is listed so the Risk Assessor can record it as unusable.\",\n \"found_via\": \"list_external_register\",\n \"suspected_issues\": [\n  \"agreement_status is expired. Contract AD-2021-114 ran 2022-01-01 to 2025-12-31, and renewal is waiting on Procurement with no signed renewal on file.\",\n  \"approved_purposes is empty.\",\n  \"The API key was revoked on 2026-01-01.\",\n  \"docs_url and terms_url are null, so licence and terms are unknown.\",\n  \"Do not look for another route to this data.\"\n ],\n \"canonical_ref\": null\n}\n</candidate>\n\nProfile this one source and call submit_catalog_record."
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "type": "text",
+     "text": "Starting with the register entry for the vendor feed. I won't call the API, because it is a vendor feed."
+    },
+    {
+     "type": "tool_use",
+     "id": "toolu_029a1ebc25534c719e898347",
+     "name": "list_external_register",
+     "input": {}
+    }
+   ]
+  },
+  {
+   "role": "user",
+   "content": [
+    {
+     "type": "tool_result",
+     "tool_use_id": "toolu_029a1ebc25534c719e898347",
+     "content": "{\"use_case\": \"UC1\", \"sources\": [{\"id\": \"policy.open_data_links\", \"kind\": \"policy\", \"title\": \"Open-data policy for dataset links supplied by analysts\", \"use_cases\": [\"UC1\", \"UC2\"], \"agreement_status\": \"not_required_open_data\", \"approved_purposes\": [\"prototyping\", \"benchmarking\", \"context\"], \"notes\": \"Legal allows publicly available datasets (repositories such as UCI or Zenodo, statistics offices, open-data portals) for prototyping, benchmarking and context, subject to each dataset's own licence as read at its source. Datasets behind a login, with an unknown licence or a non-commercial licence need Legal review before use. Production use of any external dataset needs Legal sign-off.\", \"docs_url\": null, \"terms_url\": null}, {\"id\": \"api.open_meteo_archive\", \"kind\": \"public_api\", \"title\": \"Open-Meteo Historical Weather API (reanalysis)\", \"use_cases\": [\"UC1\", \"UC2\"], \"agreement_status\": \"not_required_open_data\", \"approved_purposes\": [\"prototyping\", \"production\"], \"endpoint\": \"https://archive-api.open-meteo.com/v1/archive\", \"path_params\": [], \"default_query\": {\"latitude\": \"45.46\", \"longitude\": \"9.19\", \"start_date\": \"2014-01-01\", \"end_date\": \"2014-01-03\", \"hourly\": \"temperature_2m,shortwave_radiation\", \"timezone\": \"UTC\"}, \"param_notes\": \"latitude/longitude decimal degrees; start_date/end_date YYYY-MM-DD; hourly or daily variable lists. Keep probe ranges to a few days.\", \"docs_url\": \"https://open-meteo.com/en/docs/historical-weather-api\", \"terms_url\": \"https://open-meteo.com/en/licence\"}, {\"id\": \"api.nager_public_holidays\", \"kind\": \"public_api\", \"title\": \"Nager.Date public holidays API\", \"use_cases\": [\"UC1\", \"UC2\"], \"agreement_status\": \"not_required_open_data\", \"approved_purposes\": [\"prototyping\", \"production\"], \"endpoint\": \"https://date.nager.at/api/v3/PublicHolidays/{year}/{country}\", \"path_params\": [\"year\", \"country\"], \"default_query\": {}, \"param_notes\": \"country is ISO 3166-1 alpha-2 (PT, GB, FR, ...).\", \"docs_url\": \"https://date.nager.at/Api\", \"terms_url\": \"https://github.com/nager/Nager.Date\"}, {\"id\": \"vendor.atmosdata_pro\", \"kind\": \"vendor_feed\", \"title\": \"AtmosData Pro station-grade weather feed (fictional vendor)\", \"use_cases\": [\"UC1\"], \"agreement_status\": \"expired\", \"agreement_detail\": \"Contract AD-2021-114 ran 2022-01-01 to 2025-12-31. Renewal is waiting on Procurement; no signed renewal on file.\", \"approved_purposes\": [], \"endpoint\": \"https://api.atmosdata.example/v2/observations\", \"auth\": \"API key (revoked 2026-01-01)\", \"docs_url\": null, \"terms_url\": null}]}"
+    }
+   ]
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "type": "text",
+     "text": "The register entry is enough to profile this source. I did not call the API because it is a vendor feed. The agreement has expired, the key is revoked and approved_purposes is empty. I also did not look for another route to the data."
+    },
+    {
+     "type": "tool_use",
+     "id": "toolu_0ff52949420c4bf88d59b85c",
+     "name": "submit_catalog_record",
+     "input": {
+      "source_id": "vendor.atmosdata_pro",
+      "kind": "vendor_feed",
+      "title": "AtmosData Pro station-grade weather feed (fictional vendor)",
+      "location": "https://api.atmosdata.example/v2/observations",
+      "status": "expired",
+      "summary": "Vendor REST feed of station-grade weather observations, registered for UC1 as a possible source for N3 (hourly temperature and humidity) in the production window. The register entry gives no schema, coverage, grain or refresh cadence. The contract (AD-2021-114) ran 2022-01-01 to 2025-12-31 and has expired. The API key was revoked on 2026-01-01 and approved_purposes is empty, so the feed is currently unusable.",
+      "schema": {
+       "documented": "none",
+       "fields": [],
+       "field_count": null,
+       "notes": "No schema, field list or docs_url in the register entry. The candidate brief calls the feed 'station-grade hourly weather', but no field names, variables or units are documented. Not probed because vendor feeds are not to be called without an active agreement."
+      },
+      "temporal": {
+       "start": null,
+       "end": null,
+       "open_ended": null,
+       "grain": "unknown",
+       "refresh_cadence": null,
+       "metadata_last_updated": null
+      },
+      "spatial": {
+       "coverage": [],
+       "code_system": null,
+       "notes": "Station locations and geographic coverage are not stated anywhere in the register entry."
+      },
+      "ownership": {
+       "owner": null,
+       "steward": null,
+       "publisher": "AtmosData Pro (fictional vendor)"
+      },
+      "licence": {
+       "name": null,
+       "url": null,
+       "commercial_use": "unknown",
+       "mixed_sources": null,
+       "attribution_text": null,
+       "agreement_status": "expired. Contract AD-2021-114 ran 2022-01-01 to 2025-12-31. Renewal is waiting on Procurement and no signed renewal is on file. approved_purposes is empty.",
+       "evidence": "list_external_register: sources[id=vendor.atmosdata_pro] fields agreement_status, agreement_detail, approved_purposes. terms_url and docs_url are null, so no licence or terms text exists to read."
+      },
+      "access": {
+       "method": "rest_api",
+       "auth_required": true,
+       "request_process": "Needs a signed renewal through Procurement, then a new API key. Legal sign-off on approved purposes would also be needed before any use. This is inferred from the register's agreement_detail, not from a documented process.",
+       "reachable": false,
+       "approx_size_bytes": null,
+       "classification": null
+      },
+      "declared_metadata": {
+       "agreement_status": "expired",
+       "agreement_detail": "Contract AD-2021-114 ran 2022-01-01 to 2025-12-31. Renewal is waiting on Procurement; no signed renewal on file.",
+       "approved_purposes": [],
+       "auth": "API key (revoked 2026-01-01)",
+       "docs_url": null,
+       "terms_url": null,
+       "use_cases": [
+        "UC1"
+       ]
+      },
+      "documentation_excerpts": [
+       "agreement_detail: \"Contract AD-2021-114 ran 2022-01-01 to 2025-12-31. Renewal is waiting on Procurement; no signed renewal on file.\"",
+       "auth: \"API key (revoked 2026-01-01)\"",
+       "approved_purposes: []"
+      ],
+      "quality_notes": [
+       "Data quality could not be assessed. No sample or API probe was made, because the agreement is expired and the key is revoked.",
+       "The contract period (2022-01-01 to 2025-12-31) is the agreement period, not a documented data period. It would have covered the production window (2024-01-01 to 2025-12-31), but nothing shows what data was delivered, and access is now closed.",
+       "The register does not state whether any data already held under the old contract may still be used. That is a question for Legal and Procurement.",
+       "The register lists this feed for UC1, but an empty approved_purposes and an expired agreement mean it cannot support N3 or any other need today.",
+       "As at 2026-12-02 the key has been revoked for about 11 months and no renewal is documented.",
+       "The 'hourly' grain comes from the candidate brief, not the register entry, and is unverified."
+      ],
+      "provenance": [
+       {
+        "claim": "Agreement status is expired. Contract AD-2021-114 ran 2022-01-01 to 2025-12-31, and renewal is waiting on Procurement with no signed renewal on file.",
+        "evidence": "list_external_register, sources[id=vendor.atmosdata_pro].agreement_status and agreement_detail"
+       },
+       {
+        "claim": "approved_purposes is empty, so no purpose is approved.",
+        "evidence": "list_external_register, sources[id=vendor.atmosdata_pro].approved_purposes = []"
+       },
+       {
+        "claim": "The API key was revoked on 2026-01-01, so the source is not reachable.",
+        "evidence": "list_external_register, sources[id=vendor.atmosdata_pro].auth = 'API key (revoked 2026-01-01)'"
+       },
+       {
+        "claim": "docs_url and terms_url are null, so licence, schema and terms are undocumented.",
+        "evidence": "list_external_register, sources[id=vendor.atmosdata_pro].docs_url and terms_url"
+       },
+       {
+        "claim": "The endpoint is https://api.atmosdata.example/v2/observations. It was deliberately not called, per the vendor_feed rules and the candidate's instruction not to look for another route.",
+        "evidence": "list_external_register, sources[id=vendor.atmosdata_pro].endpoint; profiler role rules for vendor_feed"
+       }
+      ],
+      "unknowns": [
+       "Licence name and terms: terms_url is null and no licence is stated.",
+       "Whether commercial use is allowed.",
+       "Schema: variables, units, field names.",
+       "Whether humidity as well as temperature is offered.",
+       "Temporal coverage and data period, as opposed to the contract period.",
+       "Refresh cadence and whether the grain is actually hourly.",
+       "Geographic coverage and station locations, including any in northern Italy.",
+       "Data owner and steward.",
+       "Approximate data size.",
+       "Whether previously delivered data can still be used.",
+       "Whether and when Procurement will renew the contract."
+      ],
+      "canonical_ref": null,
+      "sample_findings": []
+     }
+    }
+   ]
+  },
+  {
+   "role": "user",
+   "content": [
+    {
+     "type": "tool_result",
+     "tool_use_id": "toolu_0ff52949420c4bf88d59b85c",
+     "content": "accepted"
+    }
+   ]
+  }
+ ]
+}

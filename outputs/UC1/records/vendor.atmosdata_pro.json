@@ -1,0 +1,110 @@
+{
+  "source_id": "vendor.atmosdata_pro",
+  "kind": "vendor_feed",
+  "title": "AtmosData Pro station-grade weather feed (fictional vendor)",
+  "location": "https://api.atmosdata.example/v2/observations",
+  "status": "expired",
+  "summary": "Vendor REST feed of station-grade weather observations, registered for UC1 as a possible source for N3 (hourly temperature and humidity) in the production window. The register entry gives no schema, coverage, grain or refresh cadence. The contract (AD-2021-114) ran 2022-01-01 to 2025-12-31 and has expired. The API key was revoked on 2026-01-01 and approved_purposes is empty, so the feed is currently unusable.",
+  "schema": {
+    "documented": "none",
+    "fields": [],
+    "field_count": null,
+    "notes": "No schema, field list or docs_url in the register entry. The candidate brief calls the feed 'station-grade hourly weather', but no field names, variables or units are documented. Not probed because vendor feeds are not to be called without an active agreement."
+  },
+  "temporal": {
+    "start": null,
+    "end": null,
+    "open_ended": null,
+    "grain": "unknown",
+    "refresh_cadence": null,
+    "metadata_last_updated": null
+  },
+  "spatial": {
+    "coverage": [],
+    "code_system": null,
+    "notes": "Station locations and geographic coverage are not stated anywhere in the register entry."
+  },
+  "ownership": {
+    "owner": null,
+    "steward": null,
+    "publisher": "AtmosData Pro (fictional vendor)"
+  },
+  "licence": {
+    "name": null,
+    "url": null,
+    "commercial_use": "unknown",
+    "mixed_sources": null,
+    "attribution_text": null,
+    "agreement_status": "expired. Contract AD-2021-114 ran 2022-01-01 to 2025-12-31. Renewal is waiting on Procurement and no signed renewal is on file. approved_purposes is empty.",
+    "evidence": "list_external_register: sources[id=vendor.atmosdata_pro] fields agreement_status, agreement_detail, approved_purposes. terms_url and docs_url are null, so no licence or terms text exists to read."
+  },
+  "access": {
+    "method": "rest_api",
+    "auth_required": true,
+    "request_process": "Needs a signed renewal through Procurement, then a new API key. Legal sign-off on approved purposes would also be needed before any use. This is inferred from the register's agreement_detail, not from a documented process.",
+    "reachable": false,
+    "approx_size_bytes": null,
+    "classification": null
+  },
+  "declared_metadata": {
+    "agreement_status": "expired",
+    "agreement_detail": "Contract AD-2021-114 ran 2022-01-01 to 2025-12-31. Renewal is waiting on Procurement; no signed renewal on file.",
+    "approved_purposes": [],
+    "auth": "API key (revoked 2026-01-01)",
+    "docs_url": null,
+    "terms_url": null,
+    "use_cases": [
+      "UC1"
+    ]
+  },
+  "documentation_excerpts": [
+    "agreement_detail: \"Contract AD-2021-114 ran 2022-01-01 to 2025-12-31. Renewal is waiting on Procurement; no signed renewal on file.\"",
+    "auth: \"API key (revoked 2026-01-01)\"",
+    "approved_purposes: []"
+  ],
+  "quality_notes": [
+    "Data quality could not be assessed. No sample or API probe was made, because the agreement is expired and the key is revoked.",
+    "The contract period (2022-01-01 to 2025-12-31) is the agreement period, not a documented data period. It would have covered the production window (2024-01-01 to 2025-12-31), but nothing shows what data was delivered, and access is now closed.",
+    "The register does not state whether any data already held under the old contract may still be used. That is a question for Legal and Procurement.",
+    "The register lists this feed for UC1, but an empty approved_purposes and an expired agreement mean it cannot support N3 or any other need today.",
+    "As at 2026-12-02 the key has been revoked for about 11 months and no renewal is documented.",
+    "The 'hourly' grain comes from the candidate brief, not the register entry, and is unverified."
+  ],
+  "provenance": [
+    {
+      "claim": "Agreement status is expired. Contract AD-2021-114 ran 2022-01-01 to 2025-12-31, and renewal is waiting on Procurement with no signed renewal on file.",
+      "evidence": "list_external_register, sources[id=vendor.atmosdata_pro].agreement_status and agreement_detail"
+    },
+    {
+      "claim": "approved_purposes is empty, so no purpose is approved.",
+      "evidence": "list_external_register, sources[id=vendor.atmosdata_pro].approved_purposes = []"
+    },
+    {
+      "claim": "The API key was revoked on 2026-01-01, so the source is not reachable.",
+      "evidence": "list_external_register, sources[id=vendor.atmosdata_pro].auth = 'API key (revoked 2026-01-01)'"
+    },
+    {
+      "claim": "docs_url and terms_url are null, so licence, schema and terms are undocumented.",
+      "evidence": "list_external_register, sources[id=vendor.atmosdata_pro].docs_url and terms_url"
+    },
+    {
+      "claim": "The endpoint is https://api.atmosdata.example/v2/observations. It was deliberately not called, per the vendor_feed rules and the candidate's instruction not to look for another route.",
+      "evidence": "list_external_register, sources[id=vendor.atmosdata_pro].endpoint; profiler role rules for vendor_feed"
+    }
+  ],
+  "unknowns": [
+    "Licence name and terms: terms_url is null and no licence is stated.",
+    "Whether commercial use is allowed.",
+    "Schema: variables, units, field names.",
+    "Whether humidity as well as temperature is offered.",
+    "Temporal coverage and data period, as opposed to the contract period.",
+    "Refresh cadence and whether the grain is actually hourly.",
+    "Geographic coverage and station locations, including any in northern Italy.",
+    "Data owner and steward.",
+    "Approximate data size.",
+    "Whether previously delivered data can still be used.",
+    "Whether and when Procurement will renew the contract."
+  ],
+  "canonical_ref": null,
+  "sample_findings": []
+}

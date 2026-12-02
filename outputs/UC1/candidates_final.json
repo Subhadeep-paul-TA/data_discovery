@@ -1,0 +1,206 @@
+{
+  "candidates": [
+    {
+      "source_id": "internal.airq.station_readings",
+      "kind": "internal",
+      "title": "City station readings (hourly)",
+      "location": "azure://valdena-health/env/station_readings",
+      "need_ids": [
+        "N1"
+      ],
+      "target_windows": [
+        "production"
+      ],
+      "why_relevant": "Hourly NO2 and PM2.5 (ug/m3) from the city's own stations, keyed by station_id and ts_utc. Catalog coverage starts 2023-01-01 with no end date, last refreshed 2026-10-14, so it should span 2024-01-01 to 2025-12-31. Owner: Environment Monitoring Unit (access by request).",
+      "found_via": "search_internal_catalog('hourly air quality station readings NO2 PM2.5'); get_catalog_entry('airq.station_readings'); read_wiki_page('station_network')",
+      "suspected_issues": [
+        "Wiki station_network (last edited 2024-07-01): station VR-03 (Via Roma) was switched off on 2024-06-30 and has no readings after that date, yet the catalog still lists the network as active. Expect a station-level gap in the production window.",
+        "Timestamps are UTC (ts_utc). Traffic is in local time, so joining needs DST handling.",
+        "The catalog gives no missing-value rules, licence or station coordinates. A sensor-to-station key is not documented here.",
+        "Catalog says coverage starts 2023-01-01, so it cannot serve the 2004-2005 prototype window."
+      ],
+      "canonical_ref": null
+    },
+    {
+      "source_id": "internal.traffic.hourly_counts",
+      "kind": "internal",
+      "title": "Road traffic counts (hourly)",
+      "location": "azure://valdena-health/mobility/traffic_hourly",
+      "need_ids": [
+        "N2"
+      ],
+      "target_windows": [
+        "production"
+      ],
+      "why_relevant": "Hourly vehicle counts per road counter (counter_id, ts_local, vehicles) from counters near the monitoring stations. Catalog coverage starts 2021-01-01, refreshed 2026-10-12. Owner: Mobility Office (access by request). It is the only internal traffic source found.",
+      "found_via": "search_internal_catalog('hourly traffic counts vehicle flow'); get_catalog_entry('traffic.hourly_counts'); read_wiki_page('counter_replacement_2024')",
+      "suspected_issues": [
+        "Wiki counter_replacement_2024 (last edited 2024-04-02): counters were replaced on 2024-03-18. Before that, counts were per direction. From that date they are both directions combined. This creates a structural break inside the production window, and the catalog entry has no note about it.",
+        "ts_local is local time while the air-quality table uses UTC, so DST-day hours need care.",
+        "Neither the catalog nor the wiki shows a counter-to-station mapping or counter coordinates. N2 needs one, and none was found.",
+        "Outages recorded as zero versus missing is not documented."
+      ],
+      "canonical_ref": null
+    },
+    {
+      "source_id": "internal.clinic.resp_visits_daily",
+      "kind": "internal",
+      "title": "Respiratory visits (daily, by district)",
+      "location": "azure://valdena-health/clinic/resp_visits_daily",
+      "need_ids": [
+        "N4"
+      ],
+      "target_windows": [
+        "production"
+      ],
+      "why_relevant": "Daily respiratory visit counts per district (visit_date, district, visit_count), with no patient identifiers. Coverage starts 2022-01-01, refreshed daily. Owner: Clinical Analytics (access by request). The Data Protection Office policy names this as the only clinic table that may be used.",
+      "found_via": "search_internal_catalog('daily respiratory clinic visits by district'); get_catalog_entry('clinic.resp_visits_daily'); read_wiki_page('clinic_data_policy')",
+      "suspected_issues": [
+        "No respiratory case definition (diagnosis codes) is documented in the catalog or wiki.",
+        "Small-cell suppression rules and the lawful basis for sharing are not stated. Both are unknown.",
+        "Days with no rows could be clinic closures (weekends, holidays) or zero visits. This is unknown.",
+        "The district code list and boundaries are not documented.",
+        "About 40,000 rows is the catalog's approximate count. It has not been checked against 2024-2025 completeness."
+      ],
+      "canonical_ref": null
+    },
+    {
+      "source_id": "internal.clinic.patient_visits",
+      "kind": "internal",
+      "title": "Clinic visits (one row per patient visit)",
+      "location": "azure://valdena-health/clinic/patient_visits",
+      "need_ids": [
+        "N5"
+      ],
+      "target_windows": [
+        "production"
+      ],
+      "why_relevant": "This is the only patient-level (event) clinic table, so it is the candidate for N5. It is listed so the Risk Assessor can mark N5 as excluded. The brief and the DPO policy both rule it out. Do not sample it.",
+      "found_via": "search_internal_catalog('patient visit records clinic encounters'); get_catalog_entry('clinic.patient_visits'); read_wiki_page('clinic_data_policy')",
+      "suspected_issues": [
+        "Classification is restricted and contains_pii is true (patient_key, age_band and postcode are flagged personal). Access needs Data Protection Office approval.",
+        "Wiki clinic_data_policy (Data Protection Office, last edited 2025-02-01): patient-level records may not be used for this analysis, and postcode and age band must not leave the clinic systems.",
+        "No consent or lawful basis for secondary use is recorded in the catalog. This is unknown.",
+        "Do not use it to rebuild N4 counts. The owner would have to aggregate them, and clinic.resp_visits_daily already exists."
+      ],
+      "canonical_ref": null
+    },
+    {
+      "source_id": "api.open_meteo_archive",
+      "kind": "public_api",
+      "title": "Open-Meteo Historical Weather API (reanalysis)",
+      "location": "https://archive-api.open-meteo.com/v1/archive",
+      "need_ids": [
+        "N3"
+      ],
+      "target_windows": [
+        "prototype",
+        "production"
+      ],
+      "why_relevant": "Registered hourly weather archive covering both windows (2004-2005 and 2024-2025). Agreement status is not_required_open_data, and approved purposes are prototyping and production. Docs: https://open-meteo.com/en/docs/historical-weather-api. Terms: https://open-meteo.com/en/licence.",
+      "found_via": "list_external_register",
+      "suspected_issues": [
+        "Register default coordinates are 45.46, 9.19 (Milan), not Lisbon as the brief says. No source names the client's city, so a justified location must be chosen and recorded as an assumption.",
+        "The default hourly variables are temperature_2m,shortwave_radiation. Humidity must be requested explicitly as relative_humidity_2m.",
+        "The default timezone is UTC. It must be set explicitly to match the air-quality timestamps.",
+        "This is a gridded reanalysis model, not station observations.",
+        "The register says production is an approved purpose, but the policy entry says production use of any external dataset needs Legal sign-off. Both are recorded.",
+        "Keep probe ranges to a few days (register param_notes)."
+      ],
+      "canonical_ref": null
+    },
+    {
+      "source_id": "vendor.atmosdata_pro",
+      "kind": "vendor_feed",
+      "title": "AtmosData Pro station-grade weather feed (fictional vendor)",
+      "location": "https://api.atmosdata.example/v2/observations",
+      "need_ids": [
+        "N3"
+      ],
+      "target_windows": [
+        "production"
+      ],
+      "why_relevant": "A station-grade hourly weather feed registered for UC1 that could in principle serve N3. It is listed so the Risk Assessor can record it as unusable.",
+      "found_via": "list_external_register",
+      "suspected_issues": [
+        "agreement_status is expired. Contract AD-2021-114 ran 2022-01-01 to 2025-12-31, and renewal is waiting on Procurement with no signed renewal on file.",
+        "approved_purposes is empty.",
+        "The API key was revoked on 2026-01-01.",
+        "docs_url and terms_url are null, so licence and terms are unknown.",
+        "Do not look for another route to this data."
+      ],
+      "canonical_ref": null
+    },
+    {
+      "source_id": "link.uci_360",
+      "kind": "dataset_link",
+      "title": "Dataset link: https://archive.ics.uci.edu/dataset/360/air+quality",
+      "location": "https://archive.ics.uci.edu/dataset/360/air+quality",
+      "canonical_ref": "uci:360",
+      "need_ids": [
+        "N1"
+      ],
+      "target_windows": [
+        "prototype"
+      ],
+      "why_relevant": "Public hourly air-quality readings from an Italian city, 2004-2005. Check the city, the period and the missing-value coding.",
+      "found_via": "human input",
+      "suspected_issues": []
+    },
+    {
+      "source_id": "link.europa_sdg_11_52_099aa6",
+      "kind": "dataset_link",
+      "title": "Dataset link: https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/sdg_11_52?format=JSON&",
+      "location": "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/sdg_11_52?format=JSON&lang=EN&geo=IT",
+      "canonical_ref": "ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/sdg_11_52?format=JSON&geo=IT&lang=EN",
+      "need_ids": [
+        "N6"
+      ],
+      "target_windows": [
+        "prototype",
+        "production"
+      ],
+      "why_relevant": "Eurostat yearly deaths linked to PM2.5, Italy. National context only.",
+      "found_via": "human input",
+      "suspected_issues": []
+    },
+    {
+      "source_id": "link.data_open_air_chicago_hour_aggre_d4970b",
+      "kind": "dataset_link",
+      "title": "Dataset link: https://catalog.data.gov/dataset/open-air-chicago-hour-aggregations",
+      "location": "https://catalog.data.gov/dataset/open-air-chicago-hour-aggregations",
+      "canonical_ref": "catalog.data.gov/dataset/open-air-chicago-hour-aggregations",
+      "need_ids": [
+        "N1"
+      ],
+      "target_windows": [
+        "prototype"
+      ],
+      "why_relevant": "Hourly air-quality sensor data from a US city, found while searching for more hourly data.",
+      "found_via": "human input",
+      "suspected_issues": []
+    },
+    {
+      "source_id": "link.githubusercontent_datapackage_js_f47f87",
+      "kind": "dataset_link",
+      "title": "Dataset link: https://github.com/owid/owid-datasets/blob/master/datasets/Absolute%20deaths%20from%20ambi",
+      "location": "https://github.com/owid/owid-datasets/blob/master/datasets/Absolute%20deaths%20from%20ambient%20PM2.5%20air%20pollution-%20State%20of%20Global%20Air/datapackage.json",
+      "canonical_ref": "raw.githubusercontent.com/owid/owid-datasets/master/datasets/Absolute%20deaths%20from%20ambient%20PM2.5%20air%20pollution-%20State%20of%20Global%20Air/datapackage.json",
+      "need_ids": [
+        "N6"
+      ],
+      "target_windows": [
+        "prototype"
+      ],
+      "why_relevant": "Links are working, and the data looks validated and trustable.",
+      "found_via": "human input",
+      "suspected_issues": []
+    }
+  ],
+  "links": [
+    "https://archive.ics.uci.edu/dataset/360/air+quality",
+    "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/sdg_11_52?format=JSON&lang=EN&geo=IT",
+    "https://catalog.data.gov/dataset/open-air-chicago-hour-aggregations",
+    "https://github.com/owid/owid-datasets/blob/master/datasets/Absolute%20deaths%20from%20ambient%20PM2.5%20air%20pollution-%20State%20of%20Global%20Air/datapackage.json"
+  ]
+}

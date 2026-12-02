@@ -1,0 +1,152 @@
+{
+  "source_id": "api.open_meteo_archive",
+  "kind": "public_api",
+  "title": "Open-Meteo Historical Weather API (reanalysis)",
+  "location": "https://archive-api.open-meteo.com/v1/archive",
+  "status": "active",
+  "summary": "Open-Meteo's historical weather archive is a REST API that returns gridded reanalysis (model-derived, not station) hourly weather for any latitude/longitude. Probes returned hourly temperature_2m (°C) and relative_humidity_2m (%) for 3-day windows at both ends of the needed periods (2004-03-10 to 2004-03-12 and 2025-12-29 to 2025-12-31), each with 72 hourly values. Geography is a point query snapped to a grid cell (probe: ~45.448N, 9.169E, elevation 138 m, near Milan). Because the client's city is not named, the Milan register default is an assumption.",
+  "schema": {
+    "documented": "structured",
+    "fields": [
+      {
+        "name": "time",
+        "type": "string (iso8601, local time without offset when timezone is set)",
+        "unit": null,
+        "description": "Hourly timestamp; follows the 'timezone' query parameter (register default UTC)",
+        "pii": false
+      },
+      {
+        "name": "temperature_2m",
+        "type": "number",
+        "unit": "°C",
+        "description": "Air temperature at 2 m; hourly_units in the response",
+        "pii": false
+      },
+      {
+        "name": "relative_humidity_2m",
+        "type": "number (integer in probes)",
+        "unit": "%",
+        "description": "Relative humidity at 2 m; must be requested explicitly (not in register default variables)",
+        "pii": false
+      },
+      {
+        "name": "shortwave_radiation",
+        "type": "number",
+        "unit": null,
+        "description": "Register default hourly variable; not probed, so type and unit are not confirmed",
+        "pii": false
+      }
+    ],
+    "field_count": null,
+    "notes": "Variables are chosen via the 'hourly' query parameter; the full variable list was not read from the docs page (https://open-meteo.com/en/docs/historical-weather-api). Fields above are those named in the register default query or returned by the probes."
+  },
+  "temporal": {
+    "start": null,
+    "end": null,
+    "open_ended": true,
+    "grain": "hourly",
+    "refresh_cadence": null,
+    "metadata_last_updated": null
+  },
+  "spatial": {
+    "coverage": [
+      "IT"
+    ],
+    "code_system": "coordinates (latitude/longitude decimal degrees); the response returns the snapped grid-cell coordinates",
+    "notes": "Register default point is 45.46, 9.19 (Milan); the probe returned grid cell 45.448154, 9.169279 at 138 m elevation. The client's city is not stated in any source read, so the chosen location is an assumption. The location must match the air-quality station locations for each window. The archive is a global gridded reanalysis, so other points can also be queried."
+  },
+  "ownership": {
+    "owner": "Open-Meteo (author cited as Zippenfenig, P., 2023)",
+    "steward": null,
+    "publisher": "Open-Meteo.com"
+  },
+  "licence": {
+    "name": "CC BY 4.0",
+    "url": "https://creativecommons.org/licenses/by/4.0/",
+    "commercial_use": "unknown",
+    "mixed_sources": true,
+    "attribution_text": "Weather data by Open-Meteo.com, with a link next to wherever the data are displayed (e.g. <a href=\"https://open-meteo.com/\">Weather data by Open-Meteo.com</a>); give credit, link to the licence and indicate changes.",
+    "agreement_status": "not_required_open_data (register api.open_meteo_archive; approved_purposes: prototyping, production). Internal policy.open_data_links separately says: 'Production use of any external dataset needs Legal sign-off.'",
+    "evidence": "probe_url https://open-meteo.com/en/licence: 'API data are offered under Attribution 4.0 International (CC BY 4.0)'. The same page lists upstream sources with other licences (CC-BY-SA for UK Met Office, a separate Copernicus licence for C3S reanalysis, etc.). The page does not say which upstream feeds the archive endpoint. The commercial-use right was not stated on the page, and the CC BY 4.0 text itself was not read, so it is recorded as unknown."
+  },
+  "access": {
+    "method": "rest_api",
+    "auth_required": false,
+    "request_process": "HTTP GET with latitude, longitude, start_date, end_date, hourly and timezone query parameters. No key was used in the probes. Production use needs Legal sign-off per policy.open_data_links.",
+    "reachable": true,
+    "approx_size_bytes": 2213,
+    "classification": "public / open data"
+  },
+  "declared_metadata": {
+    "agreement_status": "not_required_open_data",
+    "approved_purposes": [
+      "prototyping",
+      "production"
+    ],
+    "register_default_query": {
+      "latitude": "45.46",
+      "longitude": "9.19",
+      "start_date": "2014-01-01",
+      "end_date": "2014-01-03",
+      "hourly": "temperature_2m,shortwave_radiation",
+      "timezone": "UTC"
+    },
+    "param_notes": "latitude/longitude decimal degrees; start_date/end_date YYYY-MM-DD; hourly or daily variable lists. Keep probe ranges to a few days.",
+    "docs_url": "https://open-meteo.com/en/docs/historical-weather-api",
+    "terms_url": "https://open-meteo.com/en/licence"
+  },
+  "documentation_excerpts": [
+    "API data are offered under Attribution 4.0 International (CC BY 4.0)",
+    "You must include a link next to any location Open-Meteo data are displayed",
+    "Weather reanalysis, air quality forecasts and elevation data from Copernicus Climate Change Service C3S ( Licence )",
+    "Register param_notes: Keep probe ranges to a few days.",
+    "Register approved_purposes: prototyping, production. policy.open_data_links: Production use of any external dataset needs Legal sign-off."
+  ],
+  "quality_notes": [
+    "Gridded reanalysis, not station observations. The probe snapped 45.46/9.19 to 45.448/9.169 at 138 m, so values are grid-cell estimates and may differ from a local station, especially for humidity and in urban or valley terrain.",
+    "Register default variables are temperature_2m,shortwave_radiation, so relative_humidity_2m (N3) must be requested explicitly. The probes confirmed it is returned.",
+    "Register default timezone is UTC. With timezone=Europe/Rome the probes returned local timestamps with utc_offset_seconds=3600 (winter). The hourly time strings carry no offset, so DST transitions (e.g. March/October) need handling, and alignment with the air-quality timestamps' timezone must be checked before joining.",
+    "Register vs policy: the register lists 'production' as an approved purpose, while policy.open_data_links says production use of any external dataset needs Legal sign-off. Both are recorded and not reconciled. Neither is dated in the output read.",
+    "Licence: the page gives CC BY 4.0 for API data but also lists upstream providers with different licences (CC-BY-SA, Copernicus licence). The archive's actual upstream reanalysis product was not identified, so the licence is flagged as mixed.",
+    "Only two 3-day probes were made. Missing values, gaps, and continuity between 2004-2005 and 2024-2025 were not checked beyond 72 values returned per probe."
+  ],
+  "provenance": [
+    {
+      "claim": "Endpoint, default query, approved purposes, agreement status, docs and terms URLs",
+      "evidence": "list_external_register (source id api.open_meteo_archive)"
+    },
+    {
+      "claim": "Policy: external datasets for prototyping/benchmarking/context; production needs Legal sign-off",
+      "evidence": "list_external_register (policy.open_data_links notes)"
+    },
+    {
+      "claim": "Licence CC BY 4.0, attribution requirement, upstream providers with other licences",
+      "evidence": "probe_url https://open-meteo.com/en/licence"
+    },
+    {
+      "claim": "Prototype window start is served: 72 hourly rows for 2004-03-10 to 2004-03-12, temperature_2m (°C) and relative_humidity_2m (%), snapped grid cell 45.448154/9.169279, elevation 138 m, UTC offset 3600",
+      "evidence": "call_public_api api.open_meteo_archive start_date=2004-03-10 end_date=2004-03-12 hourly=temperature_2m,relative_humidity_2m timezone=Europe/Rome"
+    },
+    {
+      "claim": "Production window end is served: 72 hourly rows for 2025-12-29 to 2025-12-31 with the same variables",
+      "evidence": "call_public_api api.open_meteo_archive start_date=2025-12-29 end_date=2025-12-31 hourly=temperature_2m,relative_humidity_2m timezone=Europe/Rome"
+    }
+  ],
+  "unknowns": [
+    "Client's city and station coordinates (no source names them), so the query location is an assumption.",
+    "Documented start date of the archive and which reanalysis products (and their resolution) back the data. The docs page was not read.",
+    "Documentation-stated update lag for recent days, and refresh cadence.",
+    "Whether commercial use is permitted: the page states CC BY 4.0, but the licence text and the upstream Copernicus terms were not read.",
+    "Rate limits and fair-use quotas for production-volume calls (not read).",
+    "Whether Legal sign-off for production use has been given.",
+    "Missing-value rate and data quality across the full windows (only 3-day probes were made).",
+    "Timezone of the air-quality timestamps this source must join to."
+  ],
+  "canonical_ref": null,
+  "sample_findings": [
+    "time: hourly ISO8601 strings, 72 per 3-day probe in both probes, with no gaps in either probe.",
+    "temperature_2m: unit °C. First value of the 2004-03-10 probe was -0.6 and the first of the 2025-12-29 probe was 2.3 (values are signed floats, with negatives in winter, which is plausible and not a sentinel).",
+    "relative_humidity_2m: unit %, integer values (83, 85, 86 and 89, 87, 89 in the first rows seen).",
+    "The responses showed no sentinel values in the first three values per series shown. The response was truncated in the tool summary, so a full null/sentinel check was not possible."
+  ]
+}

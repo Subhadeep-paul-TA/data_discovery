@@ -1,0 +1,255 @@
+{
+ "agent": "profiler__link.europa_sdg_11_52_099aa6",
+ "system": "# Operating rules (all discovery agents)\n\nYou are one agent in a data-discovery system. The goal is to locate, catalog and assess the feasibility of data sources for a business problem **before any pipeline is built**.\n\n- **Metadata first, then a small sample, never the whole dataset.** Work from catalog entries, wiki pages, API metadata, landing pages, descriptors and terms pages. You may read a capped sample of a data file with `sample_data_file` to check structure and quality, but never try to download a whole dataset. Do not copy personal data (names, emails, addresses, ids) into your output.\n- **Provenance.** Every claim you make about a source must be traceable to a tool call (tool name and argument), a URL, a catalog field or a wiki page id.\n- **Unknown stays unknown.** If no source states a licence, owner, refresh cadence, consent or coverage date, record null or \"unknown\" and say so. Never infer one from what is typical.\n- **Guardrails are findings.** A refused host (DOMAIN_NOT_ALLOWLISTED), a timeout, a 401/403, an expired agreement or a restricted table is evidence to record. Do not look for another route to the same data.\n- **Documentation beats catalog metadata when it is more specific or more recent.** When they disagree, record both, with dates.\n- **Be economical.** Use the fewest tool calls that answer the question, and run independent calls in parallel. Stop when you have enough evidence, and finish by calling your submit tool.\n\n\n# Role: Profiler\n\nYou profile **one** candidate source and return a **catalog record**: an auto-generated summary of schema, freshness, ownership, licence, access and documented quality issues, with provenance for every claim.\n\nWhat to gather, by kind:\n- **internal**: `get_catalog_entry` (all fields), then every wiki backlink and related doc with `read_wiki_page`. Record catalog vs wiki disagreements in `quality_notes`, quoting both sides with dates. Internal sources have `licence.name = \"internal\"` and `commercial_use = \"not_applicable\"`.\n- **public_api**: `list_external_register` for the endpoint, then one or two small `call_public_api` probes to check that it responds and which period it covers (probe both ends of the needed windows if coverage is in doubt). Read the provider's terms with `probe_url` on `terms_url` and record the licence and its exact source.\n- **vendor_feed**: read the register entry. Do not try to call it. Record the agreement status and detail in `licence.agreement_status`, and set `access.reachable` to false when credentials are revoked or not issued.\n- **dataset_link** (any URL a human supplied; the link can point anywhere):\n  1. `inspect_dataset_link` on the link. It tells you the link type and gives metadata, licence evidence, files and next steps.\n  2. By link type:\n     - `uci_dataset_page`: read `metadata` (declared flags, notes, variables). If `data_url` exists, `sample_data_file` on it. Otherwise the data is only in an archive: describe the schema from the metadata and say the sample was not possible.\n     - `landing_page` (portals such as Kaggle, Zenodo, data.gov, CKAN or Hugging Face): read `jsonld_datasets` first (licence, dates, coverage, distribution), then `meta_description` and `text_start`. Pick the most specific data file from the distribution or `data_links` and `sample_data_file` it, if its host is allowlisted. If downloads need a login or subscription, set `access.auth_required = true`.\n     - `frictionless_datapackage`: `summarize_datapackage` with a `field_filter` for the use case's geography (e.g. the country code prefix the use case needs). Never sample the large CSVs it lists.\n     - `json_stat`: read the summary (dimensions, time, geo codes, warnings).\n     - `data_file`: the sample profile is already in the result. Find documentation for the file (repository README, parent page) if you can, using `probe_url`.\n     - `json_api`: use the shape and dates found. One more call at most.\n     - `login_wall` / `unreachable` / a refused host: record `access.reachable = false` (or `auth_required = true` for a login wall), say which host or credential would be needed, and stop.\n  3. Licence: use the licence from `inspect_dataset_link` and say where it was found (`found_in`). If none was found, look once on the provider's terms page with `probe_url`. Otherwise record null. Never assume a portal's usual licence.\n  4. Copy `canonical_ref` from `inspect_dataset_link` into the record.\n  5. Put what the **sample** showed in `sample_findings`, naming the column: sentinel values, negative quantities, zero shares, odd value sets (country spellings), date formats, personal-looking columns. A sample's date range is the range of the first rows only: take `temporal.start/end` from the documentation, not from the sample, unless the sample is the whole file.\n  6. Decide what the data **is**: entity, grain, period, geography, population. The Risk Assessor judges fit from this.\n\nField rules:\n- `temporal.start` / `temporal.end` are ISO dates (YYYY-MM-DD) of the **data period**. Use `end = null` only for sources that are still updating. `grain` is one of the schema's values.\n- `access.approx_size_bytes`: the largest file or table size you found stated (descriptor bytes, content-length, row counts x width if stated), else null.\n- `access.reachable = false` if the link itself (or its metadata) could not be reached, the host was refused, or the store cannot be restored. A data file that timed out or is an archive that cannot be sampled does NOT make the source unreachable when its metadata was read; note it in `quality_notes`.\n- `licence.mixed_sources = true` when different fields or files come from upstream providers with different terms.\n- `spatial.code_system`: how places are identified (ISO2, ISO3, free-text country names, Eurostat codes, ...). This decides whether joins will work.\n- `schema.documented`: \"structured\" when fields come with names and types, \"free_text_only\" when they are only described in prose, \"none\" otherwise.\n- At least three `provenance` entries. Put everything you could not establish in `unknowns`.\n",
+ "messages": [
+  {
+   "role": "user",
+   "content": "<use_case_spec>\n{\n \"id\": \"UC1\",\n \"title\": \"Air quality and traffic: can we explain poor-air days and warn clinic patients in time?\",\n \"client\": \"Valdena Civic Health Office (fictional, northern Italy)\",\n \"as_of\": \"2026-10-15\",\n \"geography\": {\n  \"primary\": [\n   \"IT\"\n  ],\n  \"secondary\": []\n },\n \"windows\": [\n  {\n   \"id\": \"prototype\",\n   \"start\": \"2004-03-10\",\n   \"end\": \"2005-04-04\",\n   \"purpose\": \"Build the method on public hourly air-quality readings while the city's own station data is requested.\"\n  },\n  {\n   \"id\": \"production\",\n   \"start\": \"2024-01-01\",\n   \"end\": \"2025-12-31\",\n   \"purpose\": \"Two years of the city's own station, traffic and clinic data for the live warning model.\"\n  }\n ],\n \"needs\": [\n  {\n   \"id\": \"N1\",\n   \"name\": \"Hourly air-pollutant concentrations (for example NO2 or PM2.5)\",\n   \"priority\": \"must\",\n   \"min_grain\": \"hourly\",\n   \"windows\": [\n    \"prototype\",\n    \"production\"\n   ]\n  },\n  {\n   \"id\": \"N2\",\n   \"name\": \"Hourly vehicle traffic near the monitoring stations\",\n   \"priority\": \"must\",\n   \"min_grain\": \"hourly\",\n   \"windows\": [\n    \"production\"\n   ]\n  },\n  {\n   \"id\": \"N3\",\n   \"name\": \"Hourly temperature and humidity\",\n   \"priority\": \"must\",\n   \"min_grain\": \"hourly\",\n   \"windows\": [\n    \"prototype\",\n    \"production\"\n   ]\n  },\n  {\n   \"id\": \"N4\",\n   \"name\": \"Daily respiratory clinic visits, as counts by district\",\n   \"priority\": \"should\",\n   \"min_grain\": \"daily\",\n   \"windows\": [\n    \"production\"\n   ]\n  },\n  {\n   \"id\": \"N5\",\n   \"name\": \"Patient-level clinic visit records\",\n   \"priority\": \"could\",\n   \"min_grain\": \"event\",\n   \"windows\": [\n    \"production\"\n   ]\n  },\n  {\n   \"id\": \"N6\",\n   \"name\": \"National yearly context: deaths linked to PM2.5\",\n   \"priority\": \"could\",\n   \"min_grain\": \"annual\",\n   \"windows\": [\n    \"prototype\",\n    \"production\"\n   ]\n  }\n ]\n}\n</use_case_spec>\n\n<candidate>\n{\n \"source_id\": \"link.europa_sdg_11_52_099aa6\",\n \"kind\": \"dataset_link\",\n \"title\": \"Dataset link: https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/sdg_11_52?format=JSON&\",\n \"location\": \"https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/sdg_11_52?format=JSON&lang=EN&geo=IT\",\n \"canonical_ref\": \"ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/sdg_11_52?format=JSON&geo=IT&lang=EN\",\n \"need_ids\": [\n  \"N6\"\n ],\n \"target_windows\": [\n  \"prototype\",\n  \"production\"\n ],\n \"why_relevant\": \"Eurostat yearly deaths linked to PM2.5, Italy. National context only.\",\n \"found_via\": \"human input\",\n \"suspected_issues\": []\n}\n</candidate>\n\nProfile this one source and call submit_catalog_record."
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "type": "text",
+     "text": "Starting with inspect_dataset_link on the supplied Eurostat URL, as required for dataset_link candidates."
+    },
+    {
+     "type": "tool_use",
+     "id": "toolu_cdd71457587c4b629b3c410d",
+     "name": "inspect_dataset_link",
+     "input": {
+      "url": "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/sdg_11_52?format=JSON&lang=EN&geo=IT"
+     }
+    }
+   ]
+  },
+  {
+   "role": "user",
+   "content": [
+    {
+     "type": "tool_result",
+     "tool_use_id": "toolu_cdd71457587c4b629b3c410d",
+     "content": "{\"url\": \"https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/sdg_11_52?format=JSON&lang=EN&geo=IT\", \"canonical_ref\": \"ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/sdg_11_52?format=JSON&geo=IT&lang=EN\", \"source_id\": \"link.europa_sdg_11_52_099aa6\", \"resolved_url\": \"https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/sdg_11_52?format=JSON&lang=EN&geo=IT\", \"status\": 200, \"content_type\": \"application/json\", \"content_length_header\": \"5827\", \"last_modified_header\": null, \"link_type\": \"json_stat\", \"summary\": {\"label\": \"Premature deaths due to exposure to fine particulate matter (PM2.5)\", \"updated\": \"2025-12-09T11:00:00+0100\", \"source\": \"ESTAT\", \"expected_cells\": 36, \"value_count\": 36, \"missing_cells\": 0, \"status_counts\": {}, \"warnings\": [], \"time\": {\"first\": \"2005\", \"last\": \"2023\", \"values\": [\"2005\", \"2007\", \"2008\", \"2009\", \"2010\", \"2011\", \"2012\", \"2013\", \"2014\", \"2015\", \"2016\", \"2017\", \"2018\", \"2019\", \"2020\", \"2021\", \"2022\", \"2023\"]}, \"dimensions\": [{\"id\": \"freq\", \"size\": 1, \"labels\": [\"A: Annual\"]}, {\"id\": \"airpol\", \"size\": 1, \"labels\": [\"PM2_5: Particulates < 2.5µm\"]}, {\"id\": \"effect\", \"size\": 1, \"labels\": [\"PMD: Premature death\"]}, {\"id\": \"unit\", \"size\": 2, \"labels\": [\"NR: Number\", \"RT: Rate\"]}, {\"id\": \"geo\", \"size\": 1, \"labels\": [\"IT: Italy\"]}, {\"id\": \"time\", \"size\": 18, \"labels\": [\"2005: 2005\", \"2007: 2007\", \"2008: 2008\", \"2009: 2009\", \"2010: 2010\", \"2011: 2011\", \"2012: 2012\", \"2013: 2013\", \"2014: 2014\", \"2015: 2015\"]}], \"geo_codes\": [\"IT\"]}}"
+    }
+   ]
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "type": "text",
+     "text": "The link resolved as JSON-stat. I'll read the full dimension summary and check Eurostat's terms page for the licence, since the inspection returned no licence evidence."
+    },
+    {
+     "type": "tool_use",
+     "id": "toolu_a342dc7a1a2840b5bc416da7",
+     "name": "summarize_jsonstat",
+     "input": {
+      "url": "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/sdg_11_52?format=JSON&lang=EN&geo=IT"
+     }
+    },
+    {
+     "type": "tool_use",
+     "id": "toolu_c2f259bad2054775b19fa014",
+     "name": "probe_url",
+     "input": {
+      "url": "https://ec.europa.eu/eurostat/web/main/help/copyright-notice"
+     }
+    }
+   ]
+  },
+  {
+   "role": "user",
+   "content": [
+    {
+     "type": "tool_result",
+     "tool_use_id": "toolu_a342dc7a1a2840b5bc416da7",
+     "content": "{\"url\": \"https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/sdg_11_52?format=JSON&lang=EN&geo=IT\", \"label\": \"Premature deaths due to exposure to fine particulate matter (PM2.5)\", \"updated\": \"2025-12-09T11:00:00+0100\", \"source\": \"ESTAT\", \"expected_cells\": 36, \"value_count\": 36, \"missing_cells\": 0, \"status_counts\": {}, \"warnings\": [], \"time\": {\"first\": \"2005\", \"last\": \"2023\", \"values\": [\"2005\", \"2007\", \"2008\", \"2009\", \"2010\", \"2011\", \"2012\", \"2013\", \"2014\", \"2015\", \"2016\", \"2017\", \"2018\", \"2019\", \"2020\", \"2021\", \"2022\", \"2023\"]}, \"dimensions\": [{\"id\": \"freq\", \"size\": 1, \"labels\": [\"A: Annual\"]}, {\"id\": \"airpol\", \"size\": 1, \"labels\": [\"PM2_5: Particulates < 2.5µm\"]}, {\"id\": \"effect\", \"size\": 1, \"labels\": [\"PMD: Premature death\"]}, {\"id\": \"unit\", \"size\": 2, \"labels\": [\"NR: Number\", \"RT: Rate\"]}, {\"id\": \"geo\", \"size\": 1, \"labels\": [\"IT: Italy\"]}, {\"id\": \"time\", \"size\": 18, \"labels\": [\"2005: 2005\", \"2007: 2007\", \"2008: 2008\", \"2009: 2009\", \"2010: 2010\", \"2011: 2011\", \"2012: 2012\", \"2013: 2013\", \"2014: 2014\", \"2015: 2015\"]}], \"geo_codes\": [\"IT\"]}"
+    },
+    {
+     "type": "tool_result",
+     "tool_use_id": "toolu_c2f259bad2054775b19fa014",
+     "content": "{\"url\": \"https://ec.europa.eu/eurostat/web/main/help/copyright-notice\", \"final_url\": \"https://ec.europa.eu/eurostat/web/main/help/copyright-notice\", \"status\": 200, \"error\": null, \"content_type\": \"text/html;charset=utf-8\", \"content_length_header\": null, \"last_modified_header\": null, \"bytes_read\": 180679, \"truncated\": false, \"from_cache\": false, \"format\": \"html\", \"title\": \"Copyright notice and free re-use of data - Eurostat\", \"text_start\": \"Copyright notice and free re-use of data - Eurostat Skip to Main Content Log in English Select your language Close bg български es español cs čeština da dansk de Deutsch et eesti el ελληνικά fr français ga Gaeilge hr hrvatski it italiano lv latviešu lt lietuvių hu magyar mt Malti nl Nederlands pl polski pt português ru pусский ro română sk slovenčina sl slovenščina fi suomi sv svenska uk Українська Search Search by keyword Search Search How many women work in science? How many young people are unemployed? How many hours do people work in the EU? In which EU countries did poverty decrease? How much have fuel prices increased? When do young people move out from home? Where is GDP the highest? Menu Close Menu Back Previous items Next items Home Data Explore data Database Statistical themes Stats finder A-Z Statistics under development Data visualisations European statistics learning hub Advanced tools and services Web services Bulk download GISCO:Geographical Information and maps Microdata Quality and European statistics Quality Metadata Data validation Data revision policy SDMX InfoSpace Research and methodology (CROS) Evaluations News News articles Euro indicators Podcasts Events and webinars Release calendar Publications Collections Flagship publications Interactive publications Key figures Online reads Manuals and guidelines Statistical working papers Statistical reports Leaflets Statistics Explained Release calendar About us Who we are Our mission and values Our organisation Our history Contact us Our work Producing statistics Communicating and disseminating statistics Innovating statistics Our policies Our partners European Statistical System EU institutions and bodies International cooperation Working with us Job opportunities Calls for tenders Grants Public consultations Events and webinars Visits Contact us User support Media and fact-checkers Institutional services Visit us Help Website guide Products and tools Services User guides Copyright notice and free re-use of data Alert Frequently asked questions Accessibility Maintenance information Home … Help Copyright notice and free re-use of data Copyright notice and free re-use of data Help > Copyright notice EN REVAMP General principles The copyright for the editorial content of this website, which is owned by the EU, is licensed under the Creative Commons Attribution 4.0 International licence . This means that you can re-use the content provided you acknowledge the source and indicate any changes you have made. You may be required to clear additional rights if certain content depicts identifiable private individuals or includes third-party works. Reuse of statistical data, metadata, publications, and other dissemination tools published on this website for commercial or non-commercial purposes is authorised provided the source is acknowledged. The reuse policy of the European Commission is implemented by the Decision of 12 December 2011 . These general principles can be subject to conditions which may be specified in individual copyright notices. Therefore, users are advised to refer to the copyright information on the individual documents. Exceptions to these general principles are listed below. Exceptions The permission granted above does not extend to any material whose copyright is identified as belonging to a third-party , such as photos or illustrations from copyright holders other than the European Union. In these circumstances, authorisation must be obtained from the relev\", \"text_chars\": 9528, \"licence_snippets\": [\"Copyright notice and free re-use of data - Eurostat Skip to Main Content Log in English Select your language Close bg български es español cs čeština da dansk de Deutsch et eesti el ελληνικά fr français ga Gaeilge hr hrvatski it \", \" and webinars Visits Contact us User support Media and fact-checkers Institutional services Visit us Help Website guide Products and tools Services User guides Copyright notice and free re-use of data Alert Frequently asked questions Accessibility Maintenance information Home … Help Copyright notice and free re-use of data Copyright notice and free re-use of data Help > Copyright notice\", \" free re-use of data Help > Copyright notice EN REVAMP General principles The copyright for the editorial content of this website, which is owned by the EU, is licensed under the Creative Commons Attribution 4.0 International licence . This means that you can re-use the content provided you acknowledge the source and indicate any changes you have made. You may be required to clear add\", \"pean Commission is implemented by the Decision of 12 December 2011 . These general principles can be subject to conditions which may be specified in individual copyright notices. Therefore, users are advised to refer to the copyright information on the individual documents. Exceptions to these general principles are listed below. Exceptions The permission granted above does not extend t\", \"The permission granted above does not extend to any material whose copyright is identified as belonging to a third-party , such as photos or illustrations from copyright holders other than the European Union. In these circumstances, authorisation must be obtained from the relevant copyright holder(s). Logos and trademarks are excluded from the above mentioned general permission, except \", \" the information. A disclaimer regarding the non-responsibility of Eurostat shall be included. When reuse involves translations of publications , the following copyright information and disclaimer shall be added: First published in English (or other language) as ‘Title of the publication’ by Eurostat on the European Union's official website 'Europa' © European Union, year Translator: XX\", \"ging to Eurostat for the purpose of their reuse, with the exceptions stated below, or if it is explicitly stated otherwise. Publications or documents where the copyright belongs partly or fully to other organisations, for example concerning co-publications between Eurostat and other publishers. Data for countries other than: Member States of the European Union (EU) Member States of the \", \"rt data declared by another EU Member State. How to re-use Eurostat material for commercial purposes There is no special procedure or requirement for a written licence. Just download the material and use it, unless the material is listed in the exceptions above. How to cite Eurostat products Parts indicated in squared brackets [ ] should be replaced by the relevant information by the \"], \"licence_links\": [\"/eurostat/help/copyright-notice\", \"https://creativecommons.org/licenses/by/4.0/\", \"https://ec.europa.eu/eurostat/help/copyright-notice\", \"mailto:op-copyright@publications.europa.eu\"]}"
+    }
+   ]
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "type": "text",
+     "text": "The metadata is enough to profile this source: the JSON-stat summary and the Eurostat copyright notice. The file is only 5.8 KB, so no sample is needed. I'm submitting the record now."
+    },
+    {
+     "type": "tool_use",
+     "id": "toolu_c772e5348b174d12a38911fd",
+     "name": "submit_catalog_record",
+     "input": {
+      "source_id": "link.europa_sdg_11_52_099aa6",
+      "kind": "dataset_link",
+      "title": "Eurostat sdg_11_52: Premature deaths due to exposure to fine particulate matter (PM2.5), Italy",
+      "location": "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/sdg_11_52?format=JSON&lang=EN&geo=IT",
+      "canonical_ref": "ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/sdg_11_52?format=JSON&geo=IT&lang=EN",
+      "status": "active",
+      "summary": "Eurostat SDG indicator sdg_11_52, served as JSON-stat 2.0 and filtered to Italy (geo=IT). It gives annual national premature deaths attributed to PM2.5 exposure, as a count (NR) and a rate (RT). It has 18 annual time points between 2005 and 2023 (2006 is absent) and 36 cells, with none missing. It is national yearly context only and cannot support hourly, district or patient-level analysis.",
+      "schema": {
+       "documented": "structured",
+       "fields": [
+        {
+         "name": "freq",
+         "type": "dimension (size 1)",
+         "unit": null,
+         "description": "A: Annual",
+         "pii": false
+        },
+        {
+         "name": "airpol",
+         "type": "dimension (size 1)",
+         "unit": null,
+         "description": "PM2_5: Particulates < 2.5µm",
+         "pii": false
+        },
+        {
+         "name": "effect",
+         "type": "dimension (size 1)",
+         "unit": null,
+         "description": "PMD: Premature death",
+         "pii": false
+        },
+        {
+         "name": "unit",
+         "type": "dimension (size 2)",
+         "unit": null,
+         "description": "NR: Number; RT: Rate (the rate's denominator is not stated in the summary)",
+         "pii": false
+        },
+        {
+         "name": "geo",
+         "type": "dimension (size 1)",
+         "unit": null,
+         "description": "IT: Italy",
+         "pii": false
+        },
+        {
+         "name": "time",
+         "type": "dimension (size 18)",
+         "unit": "year",
+         "description": "2005, 2007-2023",
+         "pii": false
+        },
+        {
+         "name": "value",
+         "type": "number",
+         "unit": "per unit dimension (count or rate)",
+         "description": "Observation value, one per unit x time cell",
+         "pii": false
+        }
+       ],
+       "field_count": 7,
+       "notes": "JSON-stat cube with 6 dimensions plus values. Expected cells 36 = 2 units x 18 years; value_count 36; no status flags."
+      },
+      "temporal": {
+       "start": "2005-01-01",
+       "end": "2023-12-31",
+       "open_ended": false,
+       "grain": "annual",
+       "refresh_cadence": null,
+       "metadata_last_updated": "2025-12-09T11:00:00+0100"
+      },
+      "spatial": {
+       "coverage": [
+        "IT"
+       ],
+       "code_system": "Eurostat geo codes (ISO2-compatible for Italy: IT)",
+       "notes": "The request filters to Italy only, at national level. There is no regional or district breakdown in this response."
+      },
+      "ownership": {
+       "owner": "Eurostat (European Commission)",
+       "steward": null,
+       "publisher": "ESTAT (JSON-stat 'source' field)"
+      },
+      "licence": {
+       "name": "Eurostat free re-use policy: re-use for commercial or non-commercial purposes authorised with source acknowledgement (CC BY 4.0 is stated for the website's editorial content)",
+       "url": "https://ec.europa.eu/eurostat/web/main/help/copyright-notice",
+       "commercial_use": "yes",
+       "mixed_sources": false,
+       "attribution_text": "Acknowledge Eurostat as the source and indicate any changes made.",
+       "agreement_status": null,
+       "evidence": "probe_url on https://ec.europa.eu/eurostat/web/main/help/copyright-notice: 'Reuse of statistical data, metadata, publications, and other dissemination tools published on this website for commercial or non-commercial purposes is authorised provided the source is acknowledged.' The notice says CC BY 4.0 applies to editorial content. The JSON-stat response itself carried no licence field (inspect_dataset_link found no licence evidence)."
+      },
+      "access": {
+       "method": "rest_api",
+       "auth_required": false,
+       "request_process": "Public GET on the Eurostat dissemination API (JSON-stat 2.0), no credentials needed.",
+       "reachable": true,
+       "approx_size_bytes": 5827,
+       "classification": "public"
+      },
+      "declared_metadata": {
+       "label": "Premature deaths due to exposure to fine particulate matter (PM2.5)",
+       "updated": "2025-12-09T11:00:00+0100",
+       "source": "ESTAT",
+       "expected_cells": 36,
+       "value_count": 36,
+       "missing_cells": 0,
+       "status_counts": {},
+       "warnings": []
+      },
+      "documentation_excerpts": [
+       "Reuse of statistical data, metadata, publications, and other dissemination tools published on this website for commercial or non-commercial purposes is authorised provided the source is acknowledged.",
+       "There is no special procedure or requirement for a written licence. Just download the material and use it, unless the material is listed in the exceptions above.",
+       "These general principles can be subject to conditions which may be specified in individual copyright notices."
+      ],
+      "quality_notes": [
+       "Year 2006 is missing from the time dimension (2005, then 2007-2023). Its absence is in the cube itself rather than shown as a missing cell, so missing_cells = 0 hides it.",
+       "The latest data year is 2023 and the cube was last updated 2025-12-09. Nothing in the source covers 2024-2025, so the production window (2024-01-01 to 2025-12-31) is not covered.",
+       "Of the prototype window (2004-03-10 to 2005-04-04), only the 2005 annual value overlaps, and that is a full-year figure. It is national context rather than an hourly or sub-annual series.",
+       "Values are modelled national estimates of attributable deaths, not measured counts. This is an inference from the indicator's name and is not stated in the files read, so the methodology is unconfirmed.",
+       "The 'time' labels in the summary were truncated to the first 10 years. The full list of 18 time values was confirmed from the summary's time.values.",
+       "The licence for the data is stated in the general copyright notice, not in the JSON-stat response. The notice says individual copyright notices may add conditions, and none specific to sdg_11_52 was read. The exceptions list includes third-party material and data for non-EU/EFTA countries, which does not apply to Italy.",
+       "No data sample was taken. The metadata summary covers the full 36-cell response, which is only 5,827 bytes."
+      ],
+      "provenance": [
+       {
+        "claim": "Link type is JSON-stat; label, updated date, 36/36 cells, time 2005-2023, geo IT, 2 units; content-length 5827",
+        "evidence": "inspect_dataset_link url=https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/sdg_11_52?format=JSON&lang=EN&geo=IT"
+       },
+       {
+        "claim": "Dimensions, the full list of 18 time values (2006 absent), no missing cells, no warnings or status flags",
+        "evidence": "summarize_jsonstat url=https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/sdg_11_52?format=JSON&lang=EN&geo=IT"
+       },
+       {
+        "claim": "Licence and reuse terms: commercial and non-commercial reuse authorised with source acknowledgement; CC BY 4.0 for editorial content",
+        "evidence": "probe_url url=https://ec.europa.eu/eurostat/web/main/help/copyright-notice"
+       },
+       {
+        "claim": "Canonical reference copied from the link inspection",
+        "evidence": "inspect_dataset_link canonical_ref field"
+       }
+      ],
+      "unknowns": [
+       "Refresh cadence of sdg_11_52 (only the last-updated timestamp 2025-12-09 was found)",
+       "Whether a dataset-specific copyright notice or condition exists for sdg_11_52",
+       "Methodology, upstream data provider (for example the EEA) and denominator of the rate unit (RT)",
+       "Why 2006 is absent",
+       "Whether 2024 or 2025 values will be published, and when",
+       "Named steward or contact for the dataset",
+       "Whether the license is formally CC BY 4.0 for the statistical data, since the notice only names CC BY 4.0 for editorial content"
+      ],
+      "sample_findings": []
+     }
+    }
+   ]
+  },
+  {
+   "role": "user",
+   "content": [
+    {
+     "type": "tool_result",
+     "tool_use_id": "toolu_c772e5348b174d12a38911fd",
+     "content": "accepted"
+    }
+   ]
+  }
+ ]
+}

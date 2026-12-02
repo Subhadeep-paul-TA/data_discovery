@@ -1,0 +1,151 @@
+{
+  "source_id": "link.githubusercontent_datapackage_js_f47f87",
+  "kind": "dataset_link",
+  "title": "Absolute deaths from ambient PM2.5 air pollution - State of Global Air (OWID datasets archive)",
+  "location": "https://github.com/owid/owid-datasets/blob/master/datasets/Absolute%20deaths%20from%20ambient%20PM2.5%20air%20pollution-%20State%20of%20Global%20Air/datapackage.json",
+  "canonical_ref": "raw.githubusercontent.com/owid/owid-datasets/master/datasets/Absolute%20deaths%20from%20ambient%20PM2.5%20air%20pollution-%20State%20of%20Global%20Air/datapackage.json",
+  "status": "archived",
+  "summary": "A small static CSV (1,044 rows, 3 columns) of estimated absolute deaths attributed to ambient PM2.5 air pollution, one row per country or entity and year. It covers 175 entities at 5-year steps (1990, 1995, 2000, 2005, 2010, 2015). It was published by the Health Effects Institute (State of Global Air 2017), based on the Global Burden of Disease Study 2015 (IHME, 2016), and retrieved by OWID in 2017. The hosting GitHub repository is archived and the data is frozen, so it is not updated. It could only serve as national yearly context (N6) for the prototype window, and only the 2005 point falls in that window.",
+  "schema": {
+    "documented": "none",
+    "fields": [
+      {
+        "name": "Entity",
+        "type": "text",
+        "unit": null,
+        "description": "Country or entity name (free text); 175 distinct values in the file",
+        "pii": false
+      },
+      {
+        "name": "Year",
+        "type": "integer",
+        "unit": "year",
+        "description": "Calendar year; only 1990, 1995, 2000, 2005, 2010 and 2015 occur",
+        "pii": false
+      },
+      {
+        "name": "Absolute deaths from ambient PM2.5 air pollution- State of Global Air",
+        "type": "integer",
+        "unit": "deaths (count per year)",
+        "description": "Estimated deaths attributed to ambient PM2.5; sample range 100 to 1,140,100",
+        "pii": false
+      }
+    ],
+    "field_count": 3,
+    "notes": "The descriptor's top-level description is empty. Its resources[0].schema.fields list was shown only as '<list>' in the tool output, so field names and types here come from the sample profile of the whole CSV. No unit or definition is documented. Values look rounded to the nearest 100."
+  },
+  "temporal": {
+    "start": "1990-01-01",
+    "end": "2015-12-31",
+    "open_ended": false,
+    "grain": "annual",
+    "refresh_cadence": "none: repository archived; static snapshot",
+    "metadata_last_updated": "retrievedDate 07/04/2017 (day/month order not stated)"
+  },
+  "spatial": {
+    "coverage": [
+      "Global (175 countries and entities)"
+    ],
+    "code_system": "free-text country names (Entity column); no ISO codes",
+    "notes": "The sample showed only the first three example names (Afghanistan, Albania, Algeria). Whether Italy is present, and under which spelling, was not checked. Joins to ISO2 or Eurostat codes will need a name mapping."
+  },
+  "ownership": {
+    "owner": "Our World in Data (GitHub organisation owid, repository owid/owid-datasets), taken from the URL; no owner field is stated in the descriptor",
+    "steward": null,
+    "publisher": "Health Effects Institute, State of Global Air 2017 (upstream: Global Burden of Disease Study 2015, IHME, 2016)"
+  },
+  "licence": {
+    "name": null,
+    "url": null,
+    "commercial_use": "unknown",
+    "mixed_sources": null,
+    "attribution_text": null,
+    "agreement_status": null,
+    "evidence": "No licence found. The datapackage.json has no licence field and the repo README has none. The repo LICENSE file returned 404 (probe_url raw.githubusercontent.com/owid/owid-datasets/master/LICENSE). The upstream provider's site www.stateofglobalair.org was refused by the allowlist (DOMAIN_NOT_ALLOWLISTED), so its terms could not be read. The upstream GBD/IHME data may carry its own terms; this is not established."
+  },
+  "access": {
+    "method": "file_download",
+    "auth_required": false,
+    "request_process": "Public raw.githubusercontent.com URL for the CSV and descriptor; no login needed.",
+    "reachable": true,
+    "approx_size_bytes": 20045,
+    "classification": "public (no restriction found, but licence unknown)"
+  },
+  "declared_metadata": {
+    "id": 380,
+    "name": "Absolute deaths from ambient PM2.5 air pollution- State of Global Air",
+    "description": "",
+    "owidTags": [
+      "Air Pollution"
+    ],
+    "sources": [
+      {
+        "name": "Absolute deaths from ambient PM2.5 air pollution",
+        "dataPublishedBy": "Health Effects Institute, State of Global Air 2017",
+        "dataPublisherSource": "Global Burden of Disease Study 2015. IHME, 2016",
+        "link": "www.stateofglobalair.org",
+        "retrievedDate": "07/04/2017",
+        "additionalInfo": null
+      }
+    ],
+    "licence": null,
+    "contains_pii": null
+  },
+  "documentation_excerpts": [
+    "README.md: \"> This repository has not been update in some time, and has therefore been archived.\"",
+    "datapackage.json sources[0].dataPublishedBy: \"Health Effects Institute, State of Global Air 2017\"",
+    "datapackage.json sources[0].dataPublisherSource: \"Global Burden of Disease Study 2015. IHME, 2016\""
+  ],
+  "quality_notes": [
+    "The candidate's why_relevant says the data looks 'validated and trustable'. No source I read documents validation. The repo is archived, there is no licence and the descriptor description is empty.",
+    "The data is a frozen 2017 snapshot of GBD 2015 estimates. It ends in 2015 and does not cover the production window (2024-01-01 to 2025-12-31) at all.",
+    "In the prototype window (2004-03-10 to 2005-04-04) only the year-2005 value overlaps. There is no 2004 row, because the data is in 5-year steps. These are modelled estimates, not observed counts.",
+    "Retrieval date '07/04/2017' is ambiguous (7 April or 4 July).",
+    "The deaths column has no unit or definition documented, and the number is rounded to the nearest 100.",
+    "The upstream host (www.stateofglobalair.org) is not on the allowlist, so the provider's terms and any newer vintage could not be checked."
+  ],
+  "provenance": [
+    {
+      "claim": "Link resolves to a datapackage.json with name, id 380, sources, owidTags and one CSV resource; no licence field; content-length 1313",
+      "evidence": "inspect_dataset_link https://github.com/owid/owid-datasets/blob/master/datasets/Absolute%20deaths%20from%20ambient%20PM2.5%20air%20pollution-%20State%20of%20Global%20Air/datapackage.json"
+    },
+    {
+      "claim": "CSV has 3 columns and 1,044 rows (whole file, 20,045 bytes), 175 entities, years 1990-2015 at 5-year steps, no missing values, sentinels or negatives, deaths min 100 and max 1,140,100",
+      "evidence": "sample_data_file raw.githubusercontent.com/.../Absolute deaths from ambient PM2.5 air pollution- State of Global Air.csv"
+    },
+    {
+      "claim": "Repository is archived because it has not been updated in some time",
+      "evidence": "probe_url https://raw.githubusercontent.com/owid/owid-datasets/master/README.md"
+    },
+    {
+      "claim": "No LICENSE file in the repository root",
+      "evidence": "probe_url https://raw.githubusercontent.com/owid/owid-datasets/master/LICENSE returned HTTP 404"
+    },
+    {
+      "claim": "Upstream provider host could not be read for terms",
+      "evidence": "probe_url https://www.stateofglobalair.org returned DOMAIN_NOT_ALLOWLISTED"
+    },
+    {
+      "claim": "Publisher and upstream source (HEI State of Global Air 2017; GBD 2015, IHME 2016) and retrievedDate 07/04/2017",
+      "evidence": "datapackage.json sources[0], via inspect_dataset_link shape"
+    }
+  ],
+  "unknowns": [
+    "Licence and terms of use, for OWID's repository and for the upstream HEI / IHME GBD data",
+    "Whether commercial use is permitted",
+    "Whether Italy is in the Entity list, and under which spelling",
+    "Exact field definitions and unit; whether the figures are point estimates and whether uncertainty intervals exist",
+    "Whether the numbers are rounded or estimated at the stated 100-death precision",
+    "Exact retrieval date format",
+    "Whether a newer vintage exists (not checked; the upstream host is not allowlisted)",
+    "Owner or steward contact; the owner is inferred from the GitHub organisation in the URL",
+    "Whether the descriptor's schema.fields list matches the CSV; it was shown as '<list>' only"
+  ],
+  "sample_findings": [
+    "Entity: 175 distinct country or entity names, free text, 100% non-missing; no ISO codes, so spelling must be mapped for joins",
+    "Year: integer, only six values (1990, 1995, 2000, 2005, 2010, 2015), no missing values; there is no 2004 row",
+    "Absolute deaths from ambient PM2.5 air pollution- State of Global Air: integer, 100% non-missing, min 100, max 1,140,100, zero share 0.0, no negatives, no sentinel values",
+    "The sample is the whole file (1,044 rows, 20,045 bytes), so the 1990-2015 range is the data range",
+    "No personal-looking columns were detected"
+  ]
+}

@@ -1,0 +1,47 @@
+{
+  "source_id": "link.europa_sdg_11_52_099aa6",
+  "kind": "dataset_link",
+  "title": "Dataset link: https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/sdg_11_52?format=JSON&",
+  "location": "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/sdg_11_52?format=JSON&lang=EN&geo=IT",
+  "status": null,
+  "summary": "Profiling failed, so no record could be built: profiler__link.europa_sdg_11_52_099aa6: Claude Code call failed 4 times (last error: native_tool_call)",
+  "schema": {
+    "documented": "none",
+    "fields": []
+  },
+  "temporal": {
+    "start": null,
+    "end": null,
+    "grain": "unknown"
+  },
+  "spatial": {
+    "coverage": []
+  },
+  "ownership": {
+    "owner": null
+  },
+  "licence": {
+    "name": null,
+    "evidence": null,
+    "commercial_use": "unknown"
+  },
+  "access": {
+    "method": "unknown",
+    "auth_required": null,
+    "reachable": null
+  },
+  "declared_metadata": {},
+  "documentation_excerpts": [],
+  "quality_notes": [
+    "PROFILING FAILED"
+  ],
+  "provenance": [
+    {
+      "claim": "profiling failed",
+      "evidence": "orchestrator"
+    }
+  ],
+  "unknowns": [
+    "everything"
+  ]
+}

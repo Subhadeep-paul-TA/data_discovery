@@ -1,0 +1,134 @@
+{
+  "source_id": "internal.clinic.resp_visits_daily",
+  "kind": "internal",
+  "title": "Respiratory visits (daily, by district)",
+  "location": "azure://valdena-health/clinic/resp_visits_daily",
+  "status": "active",
+  "summary": "Internal Valdena Civic Health Office table of respiratory clinic visit counts, one row per day and district (visit_date, district, visit_count), with no patient identifiers. The catalog gives coverage from 2022-01-01 with no end date, refreshed daily (last refreshed 2026-10-14). That covers the 2024-01-01 to 2025-12-31 production window on paper, but completeness is unchecked. The Data Protection Office policy names it as the only clinic table allowed for this analysis.",
+  "schema": {
+    "documented": "structured",
+    "fields": [
+      {
+        "name": "visit_date",
+        "type": "date",
+        "unit": null,
+        "description": "Day of the visits",
+        "pii": false
+      },
+      {
+        "name": "district",
+        "type": "string",
+        "unit": null,
+        "description": "District of residence",
+        "pii": false
+      },
+      {
+        "name": "visit_count",
+        "type": "integer",
+        "unit": "visits per day per district",
+        "description": "Respiratory visits that day",
+        "pii": false
+      }
+    ],
+    "field_count": 3,
+    "notes": "Names, types and descriptions come from the catalog. No respiratory case definition (diagnosis codes), district code list or suppression rules are documented in the catalog or the wiki."
+  },
+  "temporal": {
+    "start": "2022-01-01",
+    "end": null,
+    "open_ended": true,
+    "grain": "daily",
+    "refresh_cadence": "daily",
+    "metadata_last_updated": "2026-10-14"
+  },
+  "spatial": {
+    "coverage": [
+      "IT"
+    ],
+    "code_system": "unknown (district is a free string; the district code list and boundaries are not documented)",
+    "notes": "Districts are by patient residence ('District of residence'), not by clinic location. The catalog does not list the districts or say how they map to the air-quality monitoring stations."
+  },
+  "ownership": {
+    "owner": "Clinical Analytics",
+    "steward": "Chiara Conti",
+    "publisher": null
+  },
+  "licence": {
+    "name": "internal",
+    "url": null,
+    "commercial_use": "not_applicable",
+    "mixed_sources": null,
+    "attribution_text": null,
+    "agreement_status": null,
+    "evidence": "Internal source. Catalog classification = 'internal'. No licence or lawful-basis statement for sharing was found in the catalog or in wiki page clinic_data_policy."
+  },
+  "access": {
+    "method": "warehouse_sql",
+    "auth_required": true,
+    "request_process": "Request to Clinical Analytics",
+    "reachable": true,
+    "approx_size_bytes": null,
+    "classification": "internal"
+  },
+  "declared_metadata": {
+    "contains_pii": false,
+    "classification": "internal",
+    "status": "active",
+    "grain": "daily",
+    "refresh_cadence": "daily",
+    "last_refreshed": "2026-10-14",
+    "row_count_approx": 40000,
+    "temporal_coverage": {
+      "start": "2022-01-01",
+      "end": null
+    },
+    "catalog_exported_at": "2026-10-14T06:00:00Z"
+  },
+  "documentation_excerpts": [
+    "Catalog description: \"Respiratory clinic visits counted per day and per district. Contains no patient identifiers.\"",
+    "Wiki clinic_data_policy (Data Protection Office, last edited 2025-02-01): \"Only daily counts by district (`clinic.resp_visits_daily`) may be used for this purpose.\"",
+    "Wiki clinic_data_policy: \"Patient-level visit records (`clinic.patient_visits`) may not be used for this analysis.\"",
+    "Wiki clinic_data_policy: \"Patient postcode and age band are personal data. They must not leave the clinic systems for analysis.\""
+  ],
+  "quality_notes": [
+    "No catalog vs wiki contradiction found. The catalog (exported 2026-10-14) says contains_pii=false, and the wiki policy (last edited 2025-02-01) names this table as the permitted clinic source. The policy page is older than the catalog export, so the current policy has not been confirmed.",
+    "The policy covers patient-level data (clinic.patient_visits), which is not usable here. Need N5 is therefore blocked by policy, while N4 is the permitted route.",
+    "The respiratory case definition (diagnosis codes) is not documented, so what counts as a 'respiratory visit' is unknown, and whether it stayed constant from 2022 to 2025 is also unknown.",
+    "Small-cell suppression or rounding rules for low counts are not stated. Small counts by district could still carry re-identification risk, and the lawful basis for sharing is not stated either.",
+    "It is not documented whether days with no rows are clinic closures (weekends, holidays) or true zero-visit days. This affects any daily time-series join.",
+    "The row count (~40,000, approximate) has not been checked against completeness for 2024-01-01 to 2025-12-31. The number of districts is not given, so expected rows cannot be computed.",
+    "Catalog coverage (start 2022-01-01) includes the whole production window. The table does not cover the prototype window (2004-2005), but N4 only targets production.",
+    "No data sample was taken because the source is a warehouse table that needs a request, and no sampling tool for it was available. Column-level quality (nulls, negative or zero counts, district value set) is unverified."
+  ],
+  "provenance": [
+    {
+      "claim": "Schema, owner, steward, status, classification, contains_pii=false, grain, coverage start 2022-01-01 with open end, daily refresh, last_refreshed 2026-10-14, location, warehouse_sql access, request process, ~40,000 rows",
+      "evidence": "get_catalog_entry('clinic.resp_visits_daily')"
+    },
+    {
+      "claim": "Only daily counts by district may be used. Patient-level records are not allowed. Patient postcode and age band are personal data. Page last edited 2025-02-01 by the Data Protection Office.",
+      "evidence": "read_wiki_page('clinic_data_policy')"
+    },
+    {
+      "claim": "clinic_data_policy is the only wiki backlink for this entry, so there are no other pages to read.",
+      "evidence": "get_catalog_entry('clinic.resp_visits_daily') -> wiki_backlinks = ['clinic_data_policy']"
+    },
+    {
+      "claim": "No licence, case definition, district list, suppression rule or lawful basis is stated.",
+      "evidence": "Absent from all catalog fields and from wiki page clinic_data_policy"
+    }
+  ],
+  "unknowns": [
+    "Respiratory case definition (diagnosis codes) and any change over time",
+    "Small-cell suppression or rounding rules",
+    "Lawful basis and approval process for sharing, beyond the policy page naming this table",
+    "Meaning of days with no rows (closure vs zero visits)",
+    "District code list, number of districts and boundaries, and the mapping to air-quality stations",
+    "Completeness of data for 2024-01-01 to 2025-12-31 (row count not checked)",
+    "Time to get access via Clinical Analytics",
+    "Whether the 2025-02-01 policy page is still current",
+    "Whether the table has been restated or back-filled since 2022"
+  ],
+  "canonical_ref": null,
+  "sample_findings": []
+}

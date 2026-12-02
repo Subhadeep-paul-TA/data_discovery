@@ -1,0 +1,243 @@
+{
+  "source_id": "link.uci_360",
+  "kind": "dataset_link",
+  "title": "UCI Air Quality (gas multisensor device with co-located reference analyzer, Italian city, 2004-2005)",
+  "location": "https://archive.ics.uci.edu/dataset/360/air+quality",
+  "status": null,
+  "canonical_ref": "uci:360",
+  "summary": "Hourly averaged responses of five metal-oxide gas sensors, plus hourly reference-analyzer concentrations (CO, NMHC, benzene, NOx, NO2) and temperature, relative and absolute humidity. They were recorded by one multisensor device at road level in a polluted area of an unnamed Italian city. The file has 9,357 hourly rows, from 2004-03-10 to 2005-04-04. It is a one-off research dataset created in 2008, not a live feed. It covers only the prototype window. It has no PM2.5, no traffic and no clinic data. The page states that it may be used for research only and that commercial purposes are excluded.",
+  "schema": {
+    "documented": "structured",
+    "fields": [
+      {
+        "name": "Date",
+        "type": "date (sample format m/d/YYYY)",
+        "unit": null,
+        "description": "Date of hourly record; variable_info says DD/MM/YYYY",
+        "pii": false
+      },
+      {
+        "name": "Time",
+        "type": "text (H:MM:SS)",
+        "unit": null,
+        "description": "Hour of day, 24 distinct values; variable_info says HH.MM.SS",
+        "pii": false
+      },
+      {
+        "name": "CO(GT)",
+        "type": "number (declared Integer)",
+        "unit": "mg/m^3",
+        "description": "True hourly averaged CO concentration (reference analyzer)",
+        "pii": false
+      },
+      {
+        "name": "PT08.S1(CO)",
+        "type": "integer (declared Categorical)",
+        "unit": null,
+        "description": "Hourly averaged sensor response (tin oxide, nominally CO)",
+        "pii": false
+      },
+      {
+        "name": "NMHC(GT)",
+        "type": "integer",
+        "unit": "microg/m^3",
+        "description": "True hourly averaged non-methane hydrocarbons (reference analyzer)",
+        "pii": false
+      },
+      {
+        "name": "C6H6(GT)",
+        "type": "number",
+        "unit": "microg/m^3",
+        "description": "True hourly averaged benzene (reference analyzer)",
+        "pii": false
+      },
+      {
+        "name": "PT08.S2(NMHC)",
+        "type": "integer (declared Categorical)",
+        "unit": null,
+        "description": "Hourly averaged sensor response (titania, nominally NMHC)",
+        "pii": false
+      },
+      {
+        "name": "NOx(GT)",
+        "type": "integer",
+        "unit": "ppb",
+        "description": "True hourly averaged NOx (reference analyzer)",
+        "pii": false
+      },
+      {
+        "name": "PT08.S3(NOx)",
+        "type": "integer (declared Categorical)",
+        "unit": null,
+        "description": "Hourly averaged sensor response (tungsten oxide, nominally NOx)",
+        "pii": false
+      },
+      {
+        "name": "NO2(GT)",
+        "type": "integer",
+        "unit": "microg/m^3",
+        "description": "True hourly averaged NO2 (reference analyzer)",
+        "pii": false
+      },
+      {
+        "name": "PT08.S4(NO2)",
+        "type": "integer (declared Categorical)",
+        "unit": null,
+        "description": "Hourly averaged sensor response (tungsten oxide, nominally NO2)",
+        "pii": false
+      },
+      {
+        "name": "PT08.S5(O3)",
+        "type": "integer (declared Categorical)",
+        "unit": null,
+        "description": "Hourly averaged sensor response (indium oxide, nominally O3)",
+        "pii": false
+      },
+      {
+        "name": "T",
+        "type": "number",
+        "unit": "°C",
+        "description": "Temperature",
+        "pii": false
+      },
+      {
+        "name": "RH",
+        "type": "number",
+        "unit": "%",
+        "description": "Relative humidity",
+        "pii": false
+      },
+      {
+        "name": "AH",
+        "type": "number",
+        "unit": null,
+        "description": "Absolute humidity (no unit stated)",
+        "pii": false
+      }
+    ],
+    "field_count": 15,
+    "notes": "Declared types in the UCI metadata do not match the sample: CO(GT) is declared Integer but holds decimals, and the sensor responses are declared Categorical but are integers. The AH unit is not stated. variable_info has a mojibake degree sign (Â°C)."
+  },
+  "temporal": {
+    "start": "2004-03-10",
+    "end": "2005-04-04",
+    "open_ended": false,
+    "grain": "hourly",
+    "refresh_cadence": "none stated; static research dataset (year_of_dataset_creation 2008)",
+    "metadata_last_updated": "Sun Mar 10 2024"
+  },
+  "spatial": {
+    "coverage": [
+      "IT"
+    ],
+    "code_system": "none: a single device location, with no place column and no city name",
+    "notes": "The page says only 'an Italian city', at road level in a significantly polluted area. One monitoring point, so there is no district or station dimension. The city cannot be matched to the client's Valdena area from the documentation."
+  },
+  "ownership": {
+    "owner": null,
+    "steward": null,
+    "publisher": "UCI Machine Learning Repository (host); creator Saverio Vito; DOI 10.24432/C59K5F"
+  },
+  "licence": {
+    "name": "CC BY 4.0",
+    "url": "https://creativecommons.org/licenses/by/4.0/legalcode",
+    "commercial_use": "no",
+    "mixed_sources": false,
+    "attribution_text": "Citation required: De Vito et al., Sens. And Act. B, Vol. 129, 2, 2008 (per dataset notes); creator Saverio Vito; DOI 10.24432/C59K5F",
+    "agreement_status": null,
+    "evidence": "inspect_dataset_link result: found_in 'link' (snippet: 'This dataset is licensed under a Creative Commons Attribution 4.0 International (CC BY 4.0) license.'). The same page's notes.summary says: 'This dataset can be used exclusively for research purposes. Commercial purposes are fully excluded.' The two statements conflict. commercial_use is recorded as 'no' because the dataset's own notes are the more specific and restrictive statement; this needs legal review."
+  },
+  "access": {
+    "method": "file_download",
+    "auth_required": false,
+    "request_process": "Direct CSV download from the UCI static URL (a zip is also offered); no login needed.",
+    "reachable": true,
+    "approx_size_bytes": 741211,
+    "classification": "public"
+  },
+  "declared_metadata": {
+    "has_missing_values": "no",
+    "missing_values_symbol": null,
+    "demographics": [],
+    "target_col": null,
+    "num_instances": 9358,
+    "num_features": 15,
+    "area": "Computer Science",
+    "characteristics": [
+      "Multivariate",
+      "Time-Series"
+    ],
+    "year_of_dataset_creation": 2008,
+    "sensitive_data": null,
+    "licence_in_api": null,
+    "funded_by": null
+  },
+  "documentation_excerpts": [
+    "Missing values are tagged with -200 value.",
+    "This dataset can be used exclusively for research purposes. Commercial purposes are fully excluded.",
+    "The device was located on the field in a significantly polluted area, at road level, within an Italian city.",
+    "Data were recorded from March 2004 to February 2005 (one year)",
+    "Evidences of cross-sensitivities as well as both concept and sensor drifts are present as described in De Vito et al., Sens. And Act. B, Vol. 129,2,2008 (citation required) eventually affecting sensors concentration estimation capabilities."
+  ],
+  "quality_notes": [
+    "Declared flag has_missing_values = 'no' (and every variable 'missing_values: no') contradicts the notes ('Missing values are tagged with -200') and the sample, which has many -200 values. The metadata also gives missing_values_symbol = null.",
+    "The licence evidence conflicts. The link text says CC BY 4.0, which normally permits commercial use. The dataset notes say research only and commercial purposes fully excluded. Both are recorded; no one source resolves it.",
+    "The notes say the data run 'March 2004 to February 2005', but the file runs from 2004-03-10 to 2005-04-04. The sample is the whole file, so the file dates are used for temporal. The second date range agrees with the use-case prototype window (2004-03-10 to 2005-04-04).",
+    "Row count: the page declares 9,358 instances, and the file has 9,357 data rows.",
+    "Sensor drift and cross-sensitivity are documented by the authors. The PT08.* columns are raw sensor responses, not concentrations. Only the (GT) columns are reference-analyzer concentrations.",
+    "NMHC(GT) is about 90% missing (8,443 of 9,357 rows are -200), so it is effectively unusable.",
+    "Documented formats differ from the file: variable_info says Date is DD/MM/YYYY and Time is HH.MM.SS, but the sample parses as m/d/YYYY and H:MM:SS.",
+    "391 distinct dates x 24 hours = 9,384 possible hours, against 9,357 rows, so a few hourly rows are absent in addition to the -200 gaps.",
+    "No PM2.5 is included, so N1 can only be met with NO2 or NOx. The set has no traffic or clinic data. It has no production-window coverage (2024-2025).",
+    "Single device at a single location, so it cannot show the spatial variation or district structure the clinic use case will need."
+  ],
+  "sample_findings": [
+    "The sample is the whole file: 9,357 rows, 15 columns, 741,211 bytes.",
+    "Date: m/d/YYYY format, 391 distinct dates, 2004-03-10 to 2005-04-04, no unparsed values.",
+    "Time: 24 distinct values in H:MM:SS form (e.g. '0:00:00', '18:00:00').",
+    "CO(GT): -200 sentinel in 1,592 rows (non-missing share 0.83); real maximum 11.9 mg/m^3; 91 negative values counted, which are the -200 sentinels.",
+    "NMHC(GT): -200 in 8,443 rows (non-missing share 0.098).",
+    "C6H6(GT): the profile reports non-missing share 1.0 and no sentinel count, but min is -200 and negative_count is 366, so -200 is present but was not flagged as a sentinel. Treat as missing.",
+    "NOx(GT): -200 in 1,639 rows (non-missing share 0.825); NO2(GT): -200 in 1,642 rows (share 0.825), real range 2 to 340 microg/m^3.",
+    "PT08.S1-S5 sensor columns, T, RH and AH: -200 in 366 rows each (share 0.961); the same 366 hours appear to be missing for all of them, though this was not checked row by row.",
+    "T: -1.9 to 44.6 °C in the non-sentinel rows; the 13 negative values are real sub-zero temperatures; RH 9.2 to 88.7 %; AH 0.1847 to 2.231.",
+    "No personal-looking columns were detected; there is no zero-valued share in any column."
+  ],
+  "provenance": [
+    {
+      "claim": "Link type, metadata, declared flags, variables, notes, DOI, creators, data_url and file list",
+      "evidence": "inspect_dataset_link https://archive.ics.uci.edu/dataset/360/air+quality"
+    },
+    {
+      "claim": "Licence name CC BY 4.0 and the found_in 'link' evidence",
+      "evidence": "inspect_dataset_link result field licence (found_in: link)"
+    },
+    {
+      "claim": "Research-only, no-commercial statement and the -200 missing-value coding",
+      "evidence": "inspect_dataset_link result metadata.notes.summary"
+    },
+    {
+      "claim": "Whole-file profile: 9,357 rows, 741,211 bytes, -200 sentinel counts, date range 2004-03-10 to 2005-04-04, the m/d/YYYY date format",
+      "evidence": "sample_data_file https://archive.ics.uci.edu/static/public/360/data.csv (sample_is_whole_file true)"
+    },
+    {
+      "claim": "Documented date and time formats (DD/MM/YYYY, HH.MM.SS) differ from the sample",
+      "evidence": "inspect_dataset_link metadata.notes.variable_info versus sample_data_file profile for Date and Time"
+    },
+    {
+      "claim": "Declared has_missing_values 'no' conflicts with the -200 coding",
+      "evidence": "inspect_dataset_link metadata.declared versus notes.summary and sample_data_file sentinel_counts"
+    }
+  ],
+  "unknowns": [
+    "Which Italian city and which station or site the device was at.",
+    "Owner or steward organisation: only the creator (Saverio Vito) and the UCI host are named, with no data owner.",
+    "Refresh cadence: none stated, and the data appear to be a one-off release.",
+    "Whether commercial use is allowed: the CC BY 4.0 link text and the research-only note conflict, and no further terms page was read.",
+    "Unit of AH (absolute humidity).",
+    "Whether the -200 gaps follow a pattern such as sensor outages or reference-analyzer downtime; the documentation gives no reason.",
+    "Whether the 366 missing hours are the same rows across the sensor columns (not checked row by row).",
+    "Time zone and whether the timestamps are local time or UTC.",
+    "Calibration and quality-control details for the reference analyzer (funded_by, purpose, preprocessing_description are all null)."
+  ]
+}

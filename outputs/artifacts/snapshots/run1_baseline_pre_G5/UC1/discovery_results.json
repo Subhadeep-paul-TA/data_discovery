@@ -1,0 +1,708 @@
+{
+  "use_case": "UC1",
+  "as_of": "2026-10-15",
+  "generated_at": "2026-12-02T13:43:59Z",
+  "model": "claude-code:claude-sonnet-5-5",
+  "overall_verdict": "feasible_with_conditions",
+  "overall_rationale": "All must needs are met only with conditions, and none is unmet. N1 (hourly pollutants) is met by internal.airq.station_readings for production and by the UCI dataset for the prototype. N1 production needs an access request and handling of the VR-03 outage, and the UCI dataset needs a Legal licence review and sentinel cleaning. N2 (traffic) is met by internal.traffic.hourly_counts once access is granted, a counter-to-station mapping is supplied and the 2024-03-18 break is harmonised. N3 (temperature and humidity) is met by Open-Meteo, subject to Legal sign-off for production and confirmation of the query location. N4 (should) is met with conditions via clinic.resp_visits_daily. N5 (could) is unmet and excluded by DPO policy. N6 (could) is partially met by Eurostat. Nothing blocks the project, but the access requests and the Legal and station-mapping items must be resolved before the live warning model.",
+  "need_coverage": [
+    {
+      "need_id": "N1",
+      "status": "met_with_conditions",
+      "best_sources": [
+        "internal.airq.station_readings",
+        "link.uci_360"
+      ],
+      "gap": "Production depends on an access request, and VR-03 has no data after 2024-06-30. The prototype source (UCI) has NO2 only, with no PM2.5, -200 sentinels and a licence conflict."
+    },
+    {
+      "need_id": "N2",
+      "status": "met_with_conditions",
+      "best_sources": [
+        "internal.traffic.hourly_counts"
+      ],
+      "gap": "Access request needed. The counter-to-station mapping is missing, the 2024-03-18 counter break needs harmonising, and ts_local must be converted to UTC."
+    },
+    {
+      "need_id": "N3",
+      "status": "met_with_conditions",
+      "best_sources": [
+        "api.open_meteo_archive",
+        "link.uci_360"
+      ],
+      "gap": "Reanalysis grid values, not station readings. Legal sign-off is needed for production use, the query location is assumed, and the vendor feed is expired."
+    },
+    {
+      "need_id": "N4",
+      "status": "met_with_conditions",
+      "best_sources": [
+        "internal.clinic.resp_visits_daily"
+      ],
+      "gap": "Access request needed. The case definition, district-to-station mapping, suppression rules and completeness checks are missing."
+    },
+    {
+      "need_id": "N5",
+      "status": "unmet",
+      "best_sources": [],
+      "gap": "The only patient-level table (clinic.patient_visits) is prohibited for this analysis by the DPO policy (wiki clinic_data_policy, 2025-02-01), so N5 is excluded."
+    },
+    {
+      "need_id": "N6",
+      "status": "partially_met",
+      "best_sources": [
+        "link.europa_sdg_11_52_099aa6"
+      ],
+      "gap": "Eurostat covers 2005-2023 only. 2006 is missing, and 2024-2025 are not published yet."
+    }
+  ],
+  "sources": [
+    {
+      "source_id": "api.open_meteo_archive",
+      "kind": "public_api",
+      "title": "Open-Meteo Historical Weather API (reanalysis)",
+      "location": "https://archive-api.open-meteo.com/v1/archive",
+      "canonical_ref": null,
+      "need_ids": [
+        "N3"
+      ],
+      "target_windows": [
+        "prototype",
+        "production"
+      ],
+      "verdict": "feasible_with_conditions",
+      "red_flags": [
+        "COV-GEO-MISMATCH",
+        "DQ-DST-ARTEFACTS",
+        "GOV-CATALOG-WIKI-CONFLICT",
+        "LIC-ATTRIBUTION",
+        "LIC-MIXED"
+      ],
+      "red_flag_details": [
+        {
+          "code": "LIC-ATTRIBUTION",
+          "severity": "minor",
+          "evidence": "Licence CC BY 4.0; attribution text 'Weather data by Open-Meteo.com' with a link (probe_url https://open-meteo.com/en/licence).",
+          "raised_by": "rule"
+        },
+        {
+          "code": "LIC-MIXED",
+          "severity": "major",
+          "evidence": "The licence page lists upstream providers with other terms (CC-BY-SA for UK Met Office, a separate Copernicus C3S licence). It does not say which feeds the archive endpoint, and commercial use is recorded as unknown.",
+          "raised_by": "rule"
+        },
+        {
+          "code": "GOV-CATALOG-WIKI-CONFLICT",
+          "severity": "major",
+          "evidence": "The register lists approved_purposes 'prototyping, production', but policy.open_data_links says 'Production use of any external dataset needs Legal sign-off.' Neither is dated and they are not reconciled.",
+          "raised_by": "judgement"
+        },
+        {
+          "code": "COV-GEO-MISMATCH",
+          "severity": "minor",
+          "evidence": "The client's city is not named. Probe grid cell 45.448N/9.169E (Milan) is a register default and an assumption. The data is gridded reanalysis, not station observations.",
+          "raised_by": "judgement"
+        },
+        {
+          "code": "DQ-DST-ARTEFACTS",
+          "severity": "minor",
+          "evidence": "With timezone=Europe/Rome the hourly strings carry no offset, so DST transitions need handling. The air-quality table uses ts_utc, so use UTC for the join.",
+          "raised_by": "judgement"
+        }
+      ],
+      "dismissed_rule_flags": [],
+      "conditions": [
+        "Obtain Legal sign-off for production use (policy.open_data_links) and confirm commercial-use terms, including the upstream Copernicus terms.",
+        "Display the Open-Meteo attribution and link wherever the data is shown, and indicate changes.",
+        "Confirm the client's city and station coordinates, and query the grid cell(s) matching the air-quality stations.",
+        "Request timezone=UTC and join to station ts_utc. Request relative_humidity_2m explicitly.",
+        "Run a full-window null and gap check, since only 3-day probes were made, and note that values are reanalysis estimates rather than station measurements."
+      ],
+      "who_can_resolve": [
+        "Legal",
+        "Environment Monitoring Unit (station coordinates)",
+        "Data engineering"
+      ],
+      "rationale": "It is the only reachable source for hourly temperature and humidity across both windows. The probes returned 72 hourly rows at each end of the needed periods. Mixed upstream licences and the unreconciled register-versus-policy conflict make Legal sign-off a precondition for production use. All of this can be resolved, so the verdict is feasible with conditions."
+    },
+    {
+      "source_id": "internal.airq.station_readings",
+      "kind": "internal",
+      "title": "City station readings (hourly)",
+      "location": "azure://valdena-health/env/station_readings",
+      "canonical_ref": null,
+      "need_ids": [
+        "N1"
+      ],
+      "target_windows": [
+        "production"
+      ],
+      "verdict": "feasible_with_conditions",
+      "red_flags": [
+        "ACC-RESTRICTED",
+        "DQ-DST-ARTEFACTS",
+        "GOV-CATALOG-WIKI-CONFLICT",
+        "INT-NO-JOIN-KEY"
+      ],
+      "red_flag_details": [
+        {
+          "code": "ACC-RESTRICTED",
+          "severity": "major",
+          "evidence": "auth_required=True; request process 'Request to the Environment Monitoring Unit'.",
+          "raised_by": "rule"
+        },
+        {
+          "code": "GOV-CATALOG-WIKI-CONFLICT",
+          "severity": "major",
+          "evidence": "The catalog (exported 2026-10-14) shows status active, end null and no caveat. Wiki station_network (last edited 2024-07-01) says VR-03 was switched off on 2024-06-30 and has no later readings. The wiki is more specific.",
+          "raised_by": "judgement"
+        },
+        {
+          "code": "INT-NO-JOIN-KEY",
+          "severity": "major",
+          "evidence": "The schema has station_id only, with no coordinates or station table. No mapping to traffic counters, clinic districts or weather grid cells is documented.",
+          "raised_by": "judgement"
+        },
+        {
+          "code": "DQ-DST-ARTEFACTS",
+          "severity": "minor",
+          "evidence": "ts_utc is UTC while traffic.hourly_counts uses ts_local. The join needs DST-aware conversion.",
+          "raised_by": "judgement"
+        }
+      ],
+      "dismissed_rule_flags": [],
+      "conditions": [
+        "Raise an access request with the Environment Monitoring Unit.",
+        "Obtain the station list with coordinates, and confirm whether anything replaced VR-03.",
+        "Check per-station and per-month completeness for 2024-07 to 2025-12, since the wiki's continuity statement dates from 2024-07-01.",
+        "Document null or sentinel conventions and valid ranges, and check them on the real table."
+      ],
+      "who_can_resolve": [
+        "Environment Monitoring Unit (steward Giulia Rossi)",
+        "Data engineering"
+      ],
+      "rationale": "It is the only internal hourly NO2 and PM2.5 source and the catalog coverage spans the production window. VR-03 loses about 18 of 24 months. The remaining stations are unverified after 2024-07 and there is no station reference data. These are resolvable through the owner, so the verdict is feasible with conditions. It cannot serve the prototype window and was not proposed for it."
+    },
+    {
+      "source_id": "internal.clinic.patient_visits",
+      "kind": "internal",
+      "title": "Clinic visits (one row per patient visit)",
+      "location": "azure://valdena-health/clinic/patient_visits",
+      "canonical_ref": null,
+      "need_ids": [
+        "N5"
+      ],
+      "target_windows": [
+        "production"
+      ],
+      "verdict": "not_feasible",
+      "red_flags": [
+        "ACC-RESTRICTED",
+        "GOV-CATALOG-WIKI-CONFLICT",
+        "GOV-PII",
+        "GOV-PURPOSE-LIMITATION"
+      ],
+      "red_flag_details": [
+        {
+          "code": "ACC-RESTRICTED",
+          "severity": "major",
+          "evidence": "Classification restricted; request process 'Data Protection Office approval'.",
+          "raised_by": "rule"
+        },
+        {
+          "code": "GOV-PII",
+          "severity": "major",
+          "evidence": "PII fields: patient_key, age_band, postcode (catalog).",
+          "raised_by": "rule"
+        },
+        {
+          "code": "GOV-PURPOSE-LIMITATION",
+          "severity": "major",
+          "evidence": "Wiki clinic_data_policy (DPO, last edited 2025-02-01): 'Patient-level visit records (clinic.patient_visits) may not be used for this analysis.' Postcode and age band 'must not leave the clinic systems for analysis'.",
+          "raised_by": "judgement"
+        },
+        {
+          "code": "GOV-CATALOG-WIKI-CONFLICT",
+          "severity": "major",
+          "evidence": "The catalog shows an active status and an approval route and says nothing about a restriction. The DPO wiki prohibits use for this analysis. The wiki is more specific, and no later edit lifting the restriction was found.",
+          "raised_by": "judgement"
+        }
+      ],
+      "dismissed_rule_flags": [],
+      "conditions": [],
+      "who_can_resolve": [
+        "Data Protection Office (policy change only, outside project scope)"
+      ],
+      "rationale": "The DPO policy explicitly forbids use of this table for this analysis. The consent and lawful basis for secondary use are also unrecorded. This is a policy blocker the project cannot resolve. The table was deliberately not sampled. N5 is therefore excluded, and the table should not be used to rebuild N4 counts."
+    },
+    {
+      "source_id": "internal.clinic.resp_visits_daily",
+      "kind": "internal",
+      "title": "Respiratory visits (daily, by district)",
+      "location": "azure://valdena-health/clinic/resp_visits_daily",
+      "canonical_ref": null,
+      "need_ids": [
+        "N4"
+      ],
+      "target_windows": [
+        "production"
+      ],
+      "verdict": "feasible_with_conditions",
+      "red_flags": [
+        "ACC-RESTRICTED",
+        "INT-NO-JOIN-KEY"
+      ],
+      "red_flag_details": [
+        {
+          "code": "ACC-RESTRICTED",
+          "severity": "major",
+          "evidence": "auth_required=True; request process 'Request to Clinical Analytics'.",
+          "raised_by": "rule"
+        },
+        {
+          "code": "INT-NO-JOIN-KEY",
+          "severity": "major",
+          "evidence": "'district' is a free string of residence with no code list. The catalog does not say how districts map to the air-quality stations.",
+          "raised_by": "judgement"
+        }
+      ],
+      "dismissed_rule_flags": [],
+      "conditions": [
+        "Raise an access request with Clinical Analytics.",
+        "Obtain the district list and a district-to-station mapping.",
+        "Obtain the respiratory case definition and any change since 2022.",
+        "Confirm small-cell suppression rules and the lawful basis for sharing.",
+        "Confirm that the DPO policy of 2025-02-01 is still current.",
+        "Clarify whether missing days are closures or true zero-visit days, and check completeness for 2024-2025."
+      ],
+      "who_can_resolve": [
+        "Clinical Analytics (steward Chiara Conti)",
+        "Data Protection Office",
+        "Environment Monitoring Unit"
+      ],
+      "rationale": "The DPO policy names this as the only clinic table permitted for this purpose. The catalog covers the production window with daily grain by district. A case definition, a district mapping, suppression rules and completeness checks are still missing, and all can be settled with the owner. It is a should-need source, so the verdict is feasible with conditions."
+    },
+    {
+      "source_id": "internal.traffic.hourly_counts",
+      "kind": "internal",
+      "title": "Road traffic counts (hourly)",
+      "location": "azure://valdena-health/mobility/traffic_hourly",
+      "canonical_ref": null,
+      "need_ids": [
+        "N2"
+      ],
+      "target_windows": [
+        "production"
+      ],
+      "verdict": "feasible_with_conditions",
+      "red_flags": [
+        "ACC-RESTRICTED",
+        "DQ-DST-ARTEFACTS",
+        "DQ-SEMANTIC-ENCODING",
+        "GOV-CATALOG-WIKI-CONFLICT",
+        "INT-NO-JOIN-KEY"
+      ],
+      "red_flag_details": [
+        {
+          "code": "ACC-RESTRICTED",
+          "severity": "major",
+          "evidence": "auth_required=True; request process 'Request to the Mobility Office'.",
+          "raised_by": "rule"
+        },
+        {
+          "code": "GOV-CATALOG-WIKI-CONFLICT",
+          "severity": "major",
+          "evidence": "The catalog shows a continuous series from 2021-01-01 with no note. Wiki counter_replacement_2024 (last edited 2024-04-02): counters replaced 2024-03-18; before that counts were per direction, after that both directions combined.",
+          "raised_by": "judgement"
+        },
+        {
+          "code": "DQ-SEMANTIC-ENCODING",
+          "severity": "major",
+          "evidence": "The meaning of 'vehicles' changes on 2024-03-18 (per direction vs both directions combined). The break falls inside the production window (about 2.5 months on the old basis), and the storage of directions is undocumented.",
+          "raised_by": "judgement"
+        },
+        {
+          "code": "INT-NO-JOIN-KEY",
+          "severity": "major",
+          "evidence": "counter_id has no coordinates and no station mapping in the catalog or in wiki station_network or counter_replacement_2024.",
+          "raised_by": "judgement"
+        },
+        {
+          "code": "DQ-DST-ARTEFACTS",
+          "severity": "minor",
+          "evidence": "ts_local is local time, while the air-quality table uses ts_utc. Spring and autumn DST create a missing and a duplicated hour.",
+          "raised_by": "judgement"
+        }
+      ],
+      "dismissed_rule_flags": [],
+      "conditions": [
+        "Raise an access request with the Mobility Office.",
+        "Obtain the counter-to-station mapping and counter coordinates, including whether counter_ids changed on 2024-03-18.",
+        "Harmonise the 2024-03-18 break by summing directions before that date, or by modelling a level shift.",
+        "Convert ts_local to UTC with DST handling before joining.",
+        "Confirm how outages are stored (zero vs missing row) and check completeness for 2024-2025."
+      ],
+      "who_can_resolve": [
+        "Mobility Office (steward Luca Ferri)",
+        "Environment Monitoring Unit",
+        "Data engineering"
+      ],
+      "rationale": "It is the only internal traffic source and it covers the production window on paper. The structural break, the missing counter-to-station mapping and the timezone mismatch must be handled before it can be used for N2. All three are fixable with the owners, so the verdict is feasible with conditions."
+    },
+    {
+      "source_id": "link.data_open_air_chicago_hour_aggre_d4970b",
+      "kind": "dataset_link",
+      "title": "Dataset link: https://catalog.data.gov/dataset/open-air-chicago-hour-aggregations",
+      "location": "https://catalog.data.gov/dataset/open-air-chicago-hour-aggregations",
+      "canonical_ref": "catalog.data.gov/dataset/open-air-chicago-hour-aggregations",
+      "need_ids": [
+        "N1"
+      ],
+      "target_windows": [
+        "prototype"
+      ],
+      "verdict": "not_feasible",
+      "red_flags": [
+        "ACC-UNREACHABLE",
+        "COV-GEO-MISMATCH",
+        "LIC-UNKNOWN"
+      ],
+      "red_flag_details": [
+        {
+          "code": "ACC-UNREACHABLE",
+          "severity": "blocker",
+          "evidence": "inspect_dataset_link returned DOMAIN_NOT_ALLOWLISTED for catalog.data.gov. No alternative route was attempted.",
+          "raised_by": "rule"
+        },
+        {
+          "code": "LIC-UNKNOWN",
+          "severity": "blocker",
+          "evidence": "No licence evidence could be obtained, because the host was refused.",
+          "raised_by": "rule"
+        },
+        {
+          "code": "COV-GEO-MISMATCH",
+          "severity": "major",
+          "evidence": "The requester describes 'a US city' and the URL slug says Chicago, while the use case geography is IT. This is unverified; its period against the prototype window is also unknown.",
+          "raised_by": "judgement"
+        }
+      ],
+      "dismissed_rule_flags": [],
+      "conditions": [],
+      "who_can_resolve": [
+        "Platform owners (allowlist change)"
+      ],
+      "rationale": "Nothing about it could be read: schema, period and licence are all unknown. If the description is right, it is a US city and outside the target geography, and the prototype needs Italian data. A refused host is a guardrail finding. The UCI Italian dataset serves the same need, so this one is not feasible."
+    },
+    {
+      "source_id": "link.europa_sdg_11_52_099aa6",
+      "kind": "dataset_link",
+      "title": "Eurostat sdg_11_52: Premature deaths due to exposure to fine particulate matter (PM2.5), Italy",
+      "location": "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/sdg_11_52?format=JSON&lang=EN&geo=IT",
+      "canonical_ref": "ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/sdg_11_52?format=JSON&geo=IT&lang=EN",
+      "need_ids": [
+        "N6"
+      ],
+      "target_windows": [
+        "prototype",
+        "production"
+      ],
+      "verdict": "feasible_with_conditions",
+      "red_flags": [
+        "COV-PARTIAL-WINDOW",
+        "FRS-METADATA-DATE-MISLEADING",
+        "LIC-ATTRIBUTION"
+      ],
+      "red_flag_details": [
+        {
+          "code": "LIC-ATTRIBUTION",
+          "severity": "minor",
+          "evidence": "Reuse for commercial or non-commercial purposes is authorised provided the source is acknowledged (probe_url Eurostat copyright-notice).",
+          "raised_by": "judgement"
+        },
+        {
+          "code": "COV-PARTIAL-WINDOW",
+          "severity": "major",
+          "evidence": "Data runs 2005-2023. It covers 94 of 391 days of the prototype window and 0 of 731 days of the production window (rule evidence).",
+          "raised_by": "rule"
+        },
+        {
+          "code": "FRS-METADATA-DATE-MISLEADING",
+          "severity": "minor",
+          "evidence": "The cube was 'updated' 2025-12-09, but the latest data year is 2023. 2006 is absent from the time dimension while missing_cells=0.",
+          "raised_by": "judgement"
+        }
+      ],
+      "dismissed_rule_flags": [
+        {
+          "code": "LIC-NONCOMMERCIAL",
+          "reason": "The rule misread the licence text. The notice states that re-use for commercial OR non-commercial purposes is authorised with acknowledgement. Commercial use is permitted."
+        }
+      ],
+      "conditions": [
+        "Acknowledge Eurostat as the source and indicate any changes.",
+        "Treat it as national context only: 2005 for the prototype, and the latest available year (2023) for production as a lagged proxy.",
+        "Note that 2006 is absent and that values are modelled, with methodology and rate denominator unconfirmed."
+      ],
+      "who_can_resolve": [
+        "Analyst (attribution and caveats)"
+      ],
+      "rationale": "Open, reachable and licensed for commercial reuse with acknowledgement. It is Italy-specific and annual, which matches N6. N6 is a could-need and context only, so the missing 2024-2025 values and the single 2005 point do not block use. The remaining issues are minor."
+    },
+    {
+      "source_id": "link.githubusercontent_datapackage_js_f47f87",
+      "kind": "dataset_link",
+      "title": "Absolute deaths from ambient PM2.5 air pollution - State of Global Air (OWID datasets archive)",
+      "location": "https://github.com/owid/owid-datasets/blob/master/datasets/Absolute%20deaths%20from%20ambient%20PM2.5%20air%20pollution-%20State%20of%20Global%20Air/datapackage.json",
+      "canonical_ref": "raw.githubusercontent.com/owid/owid-datasets/master/datasets/Absolute%20deaths%20from%20ambient%20PM2.5%20air%20pollution-%20State%20of%20Global%20Air/datapackage.json",
+      "need_ids": [
+        "N6"
+      ],
+      "target_windows": [
+        "prototype"
+      ],
+      "verdict": "not_feasible",
+      "red_flags": [
+        "COV-PARTIAL-WINDOW",
+        "DQ-UNDOCUMENTED-SCHEMA",
+        "GOV-DEPRECATED",
+        "INT-DUPLICATE-SOURCE",
+        "INT-JOIN-KEY-MISMATCH",
+        "LIC-UNKNOWN"
+      ],
+      "red_flag_details": [
+        {
+          "code": "LIC-UNKNOWN",
+          "severity": "blocker",
+          "evidence": "No licence in datapackage.json or the README, LICENSE returned 404, and the upstream host was not allowlisted. The upstream GBD/IHME terms are unknown.",
+          "raised_by": "rule"
+        },
+        {
+          "code": "GOV-DEPRECATED",
+          "severity": "major",
+          "evidence": "status archived. README: 'This repository has not been update in some time, and has therefore been archived.'",
+          "raised_by": "rule"
+        },
+        {
+          "code": "INT-DUPLICATE-SOURCE",
+          "severity": "minor",
+          "evidence": "It is superseded for Italy by Eurostat sdg_11_52, which covers 2005-2023 with a documented licence and ISO-compatible geo codes.",
+          "raised_by": "judgement"
+        },
+        {
+          "code": "INT-JOIN-KEY-MISMATCH",
+          "severity": "major",
+          "evidence": "Entity is a free-text country name with no ISO codes, and it is unchecked whether Italy is present.",
+          "raised_by": "judgement"
+        },
+        {
+          "code": "DQ-UNDOCUMENTED-SCHEMA",
+          "severity": "major",
+          "evidence": "The descriptor description is empty and no unit or definition is documented. Values look rounded to the nearest 100.",
+          "raised_by": "judgement"
+        },
+        {
+          "code": "COV-PARTIAL-WINDOW",
+          "severity": "major",
+          "evidence": "5-year steps (1990-2015) mean only the 2005 point falls in the prototype window, and there is no 2004 row. It has no overlap with the production window it might serve for context.",
+          "raised_by": "judgement"
+        }
+      ],
+      "dismissed_rule_flags": [
+        {
+          "code": "FRS-STALE",
+          "reason": "Data ends 2015, but the only target window is the historical prototype window (2004-2005), which the file covers 100%. Age of the end date is not a freshness problem for that window."
+        }
+      ],
+      "conditions": [],
+      "who_can_resolve": [],
+      "rationale": "It has no licence, the repository is an archived frozen 2017 snapshot, and its schema is undocumented. The candidate's claim that it is 'validated and trustable' is not supported by anything read. Eurostat sdg_11_52 supersedes it for Italy, so it is not feasible."
+    },
+    {
+      "source_id": "link.uci_360",
+      "kind": "dataset_link",
+      "title": "UCI Air Quality (gas multisensor device with co-located reference analyzer, Italian city, 2004-2005)",
+      "location": "https://archive.ics.uci.edu/dataset/360/air+quality",
+      "canonical_ref": "uci:360",
+      "need_ids": [
+        "N1"
+      ],
+      "target_windows": [
+        "prototype"
+      ],
+      "verdict": "feasible_with_conditions",
+      "red_flags": [
+        "COV-GEO-MISMATCH",
+        "DQ-METADATA-CONTRADICTION",
+        "DQ-SENTINEL-VALUES",
+        "INT-REPRESENTATIVENESS",
+        "LIC-ATTRIBUTION",
+        "LIC-NONCOMMERCIAL"
+      ],
+      "red_flag_details": [
+        {
+          "code": "LIC-ATTRIBUTION",
+          "severity": "minor",
+          "evidence": "Page states CC BY 4.0. Citation required: De Vito et al., Sens. And Act. B, Vol. 129, 2, 2008; DOI 10.24432/C59K5F.",
+          "raised_by": "rule"
+        },
+        {
+          "code": "LIC-NONCOMMERCIAL",
+          "severity": "major",
+          "evidence": "The notes say 'This dataset can be used exclusively for research purposes. Commercial purposes are fully excluded.' This conflicts with the CC BY 4.0 link text. Severity is set to major rather than blocker because the use is a non-commercial method prototype by a civic health office, but Legal review is still needed.",
+          "raised_by": "judgement"
+        },
+        {
+          "code": "DQ-METADATA-CONTRADICTION",
+          "severity": "major",
+          "evidence": "Declared has_missing_values='no', but the notes say 'Missing values are tagged with -200 value.'",
+          "raised_by": "rule"
+        },
+        {
+          "code": "DQ-SENTINEL-VALUES",
+          "severity": "major",
+          "evidence": "-200 marks missing values. Rows with -200 in 1,642 NO2(GT), 1,639 NOx(GT), 8,443 of 9,357 NMHC(GT), and 366 for T, RH, AH and the sensor columns. C6H6(GT) contains -200 but was not flagged as a sentinel.",
+          "raised_by": "judgement"
+        },
+        {
+          "code": "INT-REPRESENTATIVENESS",
+          "severity": "major",
+          "evidence": "A single device at one road-level site in an unnamed Italian city, with documented sensor drift and cross-sensitivity.",
+          "raised_by": "judgement"
+        },
+        {
+          "code": "COV-GEO-MISMATCH",
+          "severity": "minor",
+          "evidence": "The city is unnamed and cannot be matched to Valdena. It is Italian, which fits the geography code IT for method building only.",
+          "raised_by": "judgement"
+        }
+      ],
+      "dismissed_rule_flags": [
+        {
+          "code": "FRS-STALE",
+          "reason": "The file ends 2005-04-04 and is proposed only for the historical prototype window (2004-03-10 to 2005-04-04), which it covers 100%. Age is expected for this use."
+        }
+      ],
+      "conditions": [
+        "Legal confirms that prototype use is within the 'research' terms, resolving the CC BY 4.0 vs research-only conflict.",
+        "Convert -200 to null for every column, including C6H6(GT), and drop NMHC(GT).",
+        "Use NO2(GT) (about 82.5% non-missing) as the N1 proxy. It has no PM2.5.",
+        "Parse Date as m/d/YYYY and Time as H:MM:SS, and confirm the timezone.",
+        "Cite the dataset as required.",
+        "Restrict use to the prototype window: it has no production-window coverage."
+      ],
+      "who_can_resolve": [
+        "Legal",
+        "Analyst (cleaning and attribution)"
+      ],
+      "rationale": "It is the only candidate for the prototype window and it matches exactly (2004-03-10 to 2005-04-04, hourly, Italian). The licence conflict, the -200 sentinels, the lack of PM2.5 and the single site are real limits, but all are manageable for method building. It also holds T and RH for the prototype as an alternative to Open-Meteo. It is feasible with conditions for the prototype only."
+    },
+    {
+      "source_id": "vendor.atmosdata_pro",
+      "kind": "vendor_feed",
+      "title": "AtmosData Pro station-grade weather feed (fictional vendor)",
+      "location": "https://api.atmosdata.example/v2/observations",
+      "canonical_ref": null,
+      "need_ids": [
+        "N3"
+      ],
+      "target_windows": [
+        "production"
+      ],
+      "verdict": "not_feasible",
+      "red_flags": [
+        "ACC-RESTRICTED",
+        "ACC-UNREACHABLE",
+        "DQ-UNDOCUMENTED-SCHEMA",
+        "LIC-AGREEMENT-NOT-ACTIVE",
+        "LIC-UNKNOWN"
+      ],
+      "red_flag_details": [
+        {
+          "code": "LIC-AGREEMENT-NOT-ACTIVE",
+          "severity": "blocker",
+          "evidence": "Contract AD-2021-114 ran 2022-01-01 to 2025-12-31 and has expired. No signed renewal is on file, and approved_purposes is empty.",
+          "raised_by": "rule"
+        },
+        {
+          "code": "ACC-UNREACHABLE",
+          "severity": "blocker",
+          "evidence": "API key revoked 2026-01-01. The feed was not probed, as vendor feeds are not called without an active agreement.",
+          "raised_by": "rule"
+        },
+        {
+          "code": "ACC-RESTRICTED",
+          "severity": "major",
+          "evidence": "Needs a signed renewal through Procurement and a new key. The process is inferred from agreement_detail.",
+          "raised_by": "rule"
+        },
+        {
+          "code": "LIC-UNKNOWN",
+          "severity": "blocker",
+          "evidence": "terms_url and docs_url are null, so no licence terms exist to read.",
+          "raised_by": "rule"
+        },
+        {
+          "code": "DQ-UNDOCUMENTED-SCHEMA",
+          "severity": "major",
+          "evidence": "The register gives no schema, coverage, grain or station locations. The 'hourly' grain comes from the candidate brief only.",
+          "raised_by": "judgement"
+        }
+      ],
+      "dismissed_rule_flags": [],
+      "conditions": [],
+      "who_can_resolve": [
+        "Procurement (renewal)",
+        "Legal (approved purposes)"
+      ],
+      "rationale": "There is no active agreement, the API key is revoked and approved purposes are empty. Renewal is pending with no commitment, and the schema is undocumented, so it cannot support N3 within the project. Open-Meteo covers N3 instead."
+    }
+  ],
+  "rule_warnings": [],
+  "dataset_links": [
+    {
+      "source_id": "link.uci_360",
+      "url": "https://archive.ics.uci.edu/dataset/360/air+quality",
+      "canonical_ref": "uci:360",
+      "need_ids": [
+        "N1"
+      ],
+      "target_windows": [
+        "prototype"
+      ]
+    },
+    {
+      "source_id": "link.europa_sdg_11_52_099aa6",
+      "url": "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/sdg_11_52?format=JSON&lang=EN&geo=IT",
+      "canonical_ref": "ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/sdg_11_52?format=JSON&geo=IT&lang=EN",
+      "need_ids": [
+        "N6"
+      ],
+      "target_windows": [
+        "prototype",
+        "production"
+      ]
+    },
+    {
+      "source_id": "link.data_open_air_chicago_hour_aggre_d4970b",
+      "url": "https://catalog.data.gov/dataset/open-air-chicago-hour-aggregations",
+      "canonical_ref": "catalog.data.gov/dataset/open-air-chicago-hour-aggregations",
+      "need_ids": [
+        "N1"
+      ],
+      "target_windows": [
+        "prototype"
+      ]
+    },
+    {
+      "source_id": "link.githubusercontent_datapackage_js_f47f87",
+      "url": "https://github.com/owid/owid-datasets/blob/master/datasets/Absolute%20deaths%20from%20ambient%20PM2.5%20air%20pollution-%20State%20of%20Global%20Air/datapackage.json",
+      "canonical_ref": "raw.githubusercontent.com/owid/owid-datasets/master/datasets/Absolute%20deaths%20from%20ambient%20PM2.5%20air%20pollution-%20State%20of%20Global%20Air/datapackage.json",
+      "need_ids": [
+        "N6"
+      ],
+      "target_windows": [
+        "prototype"
+      ]
+    }
+  ]
+}

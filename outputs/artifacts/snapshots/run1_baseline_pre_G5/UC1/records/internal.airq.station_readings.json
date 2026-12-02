@@ -1,0 +1,141 @@
+{
+  "source_id": "internal.airq.station_readings",
+  "kind": "internal",
+  "title": "City station readings (hourly)",
+  "location": "azure://valdena-health/env/station_readings",
+  "status": "active",
+  "summary": "Hourly NO2 and PM2.5 concentrations (ug/m3) from the city's own monitoring stations, one row per station_id and hour (ts_utc, UTC). The catalog gives coverage from 2023-01-01 with no end date, hourly refresh, and about 4.2 million rows. It can cover the 2024-2025 production window, but station VR-03 (Via Roma) has no readings after 2024-06-30 according to the wiki. It cannot serve the 2004-2005 prototype window.",
+  "schema": {
+    "documented": "structured",
+    "fields": [
+      {
+        "name": "station_id",
+        "type": "string",
+        "unit": null,
+        "description": "Monitoring station code",
+        "pii": false
+      },
+      {
+        "name": "ts_utc",
+        "type": "timestamp",
+        "unit": null,
+        "description": "Hour start, UTC",
+        "pii": false
+      },
+      {
+        "name": "no2_ugm3",
+        "type": "numeric",
+        "unit": "ug/m3",
+        "description": "NO2 concentration, micrograms per cubic metre",
+        "pii": false
+      },
+      {
+        "name": "pm25_ugm3",
+        "type": "numeric",
+        "unit": "ug/m3",
+        "description": "PM2.5 concentration, micrograms per cubic metre",
+        "pii": false
+      }
+    ],
+    "field_count": 4,
+    "notes": "Column names, types and descriptions come from the catalog. No missing-value or sentinel rules, valid ranges, station coordinates or station metadata table are documented. Temperature and humidity are not in this table."
+  },
+  "temporal": {
+    "start": "2023-01-01",
+    "end": null,
+    "open_ended": true,
+    "grain": "hourly",
+    "refresh_cadence": "hourly",
+    "metadata_last_updated": "2026-10-14"
+  },
+  "spatial": {
+    "coverage": [
+      "IT"
+    ],
+    "code_system": "Internal station_id codes (for example VR-03). No coordinates or lat/lon are in the schema.",
+    "notes": "Valdena city monitoring stations (northern Italy per the use case). The station list and locations are not in the catalog. The wiki names only VR-03 (Via Roma). No station-to-traffic-counter mapping is documented."
+  },
+  "ownership": {
+    "owner": "Environment Monitoring Unit",
+    "steward": "Giulia Rossi",
+    "publisher": null
+  },
+  "licence": {
+    "name": "internal",
+    "url": null,
+    "commercial_use": "not_applicable",
+    "mixed_sources": null,
+    "attribution_text": null,
+    "agreement_status": null,
+    "evidence": "Internal source. The catalog entry (get_catalog_entry internal.airq.station_readings) has classification 'internal' and no licence field."
+  },
+  "access": {
+    "method": "warehouse_sql",
+    "auth_required": true,
+    "request_process": "Request to the Environment Monitoring Unit",
+    "reachable": true,
+    "approx_size_bytes": null,
+    "classification": "internal"
+  },
+  "declared_metadata": {
+    "contains_pii": false,
+    "classification": "internal",
+    "status": "active",
+    "grain": "hourly",
+    "refresh_cadence": "hourly",
+    "temporal_coverage": {
+      "start": "2023-01-01",
+      "end": null
+    },
+    "last_refreshed": "2026-10-14",
+    "row_count_approx": 4200000,
+    "catalog_exported_at": "2026-10-14T06:00:00Z"
+  },
+  "documentation_excerpts": [
+    "Station VR-03 (Via Roma) was switched off on 2024-06-30. Its readings stop there. (wiki station_network, last_edited 2024-07-01)",
+    "`airq.station_readings` still lists the network as active. Station VR-03 has no readings after 2024-06-30. (wiki station_network)",
+    "The other stations report continuously from 2023-01-01. (wiki station_network, last_edited 2024-07-01)",
+    "ts_utc: Hour start, UTC (catalog column description)"
+  ],
+  "quality_notes": [
+    "Catalog vs wiki: the catalog (exported 2026-10-14) gives status 'active', coverage start 2023-01-01 and end null, with no station-level caveat. The wiki (last edited 2024-07-01) says VR-03 was switched off on 2024-06-30 and has no later readings. The wiki is more specific, so expect VR-03 to have no data from 2024-07-01 to 2025-12-31, about 18 of the 24 production-window months.",
+    "The wiki statement that the other stations 'report continuously from 2023-01-01' was written on 2024-07-01. Nothing in the sources confirms continuity after that date, so gaps in 2024-07 to 2025-12 are unverified.",
+    "Time zone: ts_utc is UTC. The traffic catalog entry traffic.hourly_counts (seen in search) uses ts_local (local time), so a join needs DST-aware conversion.",
+    "No missing-value convention, sentinel values, calibration notes or valid ranges are documented. Null or sentinel handling must be checked on the real table.",
+    "No station coordinates or station reference table are documented, so linking stations to traffic counters, clinic districts or weather grids cannot be done from this entry alone.",
+    "Temporal coverage starts 2023-01-01, so the 2004-03-10 to 2005-04-04 prototype window is not covered. Another source is needed for it.",
+    "Only NO2 and PM2.5 are present. No temperature or humidity (N3), traffic (N2) or clinic data.",
+    "No sample was read. The profile rests on catalog and wiki metadata only, and the warehouse table is not reachable through the tools available."
+  ],
+  "provenance": [
+    {
+      "claim": "Schema, owner, steward, status, grain, refresh cadence, coverage start, last_refreshed, row count, access method and request process, classification and PII flag",
+      "evidence": "get_catalog_entry('internal.airq.station_readings')"
+    },
+    {
+      "claim": "VR-03 switched off 2024-06-30 with no later readings; catalog still lists the network as active; other stations continuous from 2023-01-01",
+      "evidence": "read_wiki_page('station_network'), last_edited 2024-07-01"
+    },
+    {
+      "claim": "The only wiki backlink is station_network, and no other pages on missing values, licence or station mapping were found",
+      "evidence": "get_catalog_entry wiki_backlinks; search_internal_catalog('station readings NO2 PM2.5 missing values sentinel calibration station_id sensor mapping licence')"
+    },
+    {
+      "claim": "The traffic counts table uses local time (ts_local) while this table uses UTC",
+      "evidence": "search_internal_catalog hit traffic.hourly_counts snippet; catalog column ts_utc"
+    }
+  ],
+  "unknowns": [
+    "Licence or usage terms beyond the internal classification, and any restrictions on use for clinic-warning purposes",
+    "Missing-value or sentinel conventions, valid ranges and calibration or QA flags",
+    "Station list, coordinates and station-to-traffic-counter mapping",
+    "Whether stations other than VR-03 have gaps or outages in 2024-01-01 to 2025-12-31",
+    "Actual row coverage by station and month, and whether the table is complete from 2023-01-01 (not sampled)",
+    "Whether VR-03 was replaced by another station",
+    "Data size in bytes (only approx. 4.2M rows are stated)",
+    "Time-zone handling of any derived or local-time views",
+    "Data owner's turnaround time for access requests"
+  ],
+  "canonical_ref": null,
+  "sample_findings": []
+}

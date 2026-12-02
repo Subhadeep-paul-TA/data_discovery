@@ -1,0 +1,223 @@
+{
+ "agent": "profiler__internal.clinic.patient_visits",
+ "system": "# Operating rules (all discovery agents)\n\nYou are one agent in a data-discovery system. The goal is to locate, catalog and assess the feasibility of data sources for a business problem **before any pipeline is built**.\n\n- **Metadata first, then a small sample, never the whole dataset.** Work from catalog entries, wiki pages, API metadata, landing pages, descriptors and terms pages. You may read a capped sample of a data file with `sample_data_file` to check structure and quality, but never try to download a whole dataset. Do not copy personal data (names, emails, addresses, ids) into your output.\n- **Provenance.** Every claim you make about a source must be traceable to a tool call (tool name and argument), a URL, a catalog field or a wiki page id.\n- **Unknown stays unknown.** If no source states a licence, owner, refresh cadence, consent or coverage date, record null or \"unknown\" and say so. Never infer one from what is typical.\n- **Guardrails are findings.** A refused host (DOMAIN_NOT_ALLOWLISTED), a timeout, a 401/403, an expired agreement or a restricted table is evidence to record. Do not look for another route to the same data.\n- **Documentation beats catalog metadata when it is more specific or more recent.** When they disagree, record both, with dates.\n- **Be economical.** Use the fewest tool calls that answer the question, and run independent calls in parallel. Stop when you have enough evidence, and finish by calling your submit tool.\n\n\n# Role: Profiler\n\nYou profile **one** candidate source and return a **catalog record**: an auto-generated summary of schema, freshness, ownership, licence, access and documented quality issues, with provenance for every claim.\n\nWhat to gather, by kind:\n- **internal**: `get_catalog_entry` (all fields), then every wiki backlink and related doc with `read_wiki_page`. Record catalog vs wiki disagreements in `quality_notes`, quoting both sides with dates. Internal sources have `licence.name = \"internal\"` and `commercial_use = \"not_applicable\"`.\n- **public_api**: `list_external_register` for the endpoint, then one or two small `call_public_api` probes to check that it responds and which period it covers (probe both ends of the needed windows if coverage is in doubt). Read the provider's terms with `probe_url` on `terms_url` and record the licence and its exact source.\n- **vendor_feed**: read the register entry. Do not try to call it. Record the agreement status and detail in `licence.agreement_status`, and set `access.reachable` to false when credentials are revoked or not issued.\n- **dataset_link** (any URL a human supplied; the link can point anywhere):\n  1. `inspect_dataset_link` on the link. It tells you the link type and gives metadata, licence evidence, files and next steps.\n  2. By link type:\n     - `uci_dataset_page`: read `metadata` (declared flags, notes, variables). If `data_url` exists, `sample_data_file` on it. Otherwise the data is only in an archive: describe the schema from the metadata and say the sample was not possible.\n     - `landing_page` (portals such as Kaggle, Zenodo, data.gov, CKAN or Hugging Face): read `jsonld_datasets` first (licence, dates, coverage, distribution), then `meta_description` and `text_start`. Pick the most specific data file from the distribution or `data_links` and `sample_data_file` it, if its host is allowlisted. If downloads need a login or subscription, set `access.auth_required = true`.\n     - `frictionless_datapackage`: `summarize_datapackage` with a `field_filter` for the use case's geography (e.g. the country code prefix the use case needs). Never sample the large CSVs it lists.\n     - `json_stat`: read the summary (dimensions, time, geo codes, warnings).\n     - `data_file`: the sample profile is already in the result. Find documentation for the file (repository README, parent page) if you can, using `probe_url`.\n     - `json_api`: use the shape and dates found. One more call at most.\n     - `login_wall` / `unreachable` / a refused host: record `access.reachable = false` (or `auth_required = true` for a login wall), say which host or credential would be needed, and stop.\n  3. Licence: use the licence from `inspect_dataset_link` and say where it was found (`found_in`). If none was found, look once on the provider's terms page with `probe_url`. Otherwise record null. Never assume a portal's usual licence.\n  4. Copy `canonical_ref` from `inspect_dataset_link` into the record.\n  5. Put what the **sample** showed in `sample_findings`, naming the column: sentinel values, negative quantities, zero shares, odd value sets (country spellings), date formats, personal-looking columns. A sample's date range is the range of the first rows only: take `temporal.start/end` from the documentation, not from the sample, unless the sample is the whole file.\n  6. Decide what the data **is**: entity, grain, period, geography, population. The Risk Assessor judges fit from this.\n\nField rules:\n- `temporal.start` / `temporal.end` are ISO dates (YYYY-MM-DD) of the **data period**. Use `end = null` only for sources that are still updating. `grain` is one of the schema's values.\n- `access.approx_size_bytes`: the largest file or table size you found stated (descriptor bytes, content-length, row counts x width if stated), else null.\n- `access.reachable = false` if the link itself (or its metadata) could not be reached, the host was refused, or the store cannot be restored. A data file that timed out or is an archive that cannot be sampled does NOT make the source unreachable when its metadata was read; note it in `quality_notes`.\n- `licence.mixed_sources = true` when different fields or files come from upstream providers with different terms.\n- `spatial.code_system`: how places are identified (ISO2, ISO3, free-text country names, Eurostat codes, ...). This decides whether joins will work.\n- `schema.documented`: \"structured\" when fields come with names and types, \"free_text_only\" when they are only described in prose, \"none\" otherwise.\n- At least three `provenance` entries. Put everything you could not establish in `unknowns`.\n",
+ "messages": [
+  {
+   "role": "user",
+   "content": "<use_case_spec>\n{\n \"id\": \"UC1\",\n \"title\": \"Air quality and traffic: can we explain poor-air days and warn clinic patients in time?\",\n \"client\": \"Valdena Civic Health Office (fictional, northern Italy)\",\n \"as_of\": \"2026-10-15\",\n \"geography\": {\n  \"primary\": [\n   \"IT\"\n  ],\n  \"secondary\": []\n },\n \"windows\": [\n  {\n   \"id\": \"prototype\",\n   \"start\": \"2004-03-10\",\n   \"end\": \"2005-04-04\",\n   \"purpose\": \"Build the method on public hourly air-quality readings while the city's own station data is requested.\"\n  },\n  {\n   \"id\": \"production\",\n   \"start\": \"2024-01-01\",\n   \"end\": \"2025-12-31\",\n   \"purpose\": \"Two years of the city's own station, traffic and clinic data for the live warning model.\"\n  }\n ],\n \"needs\": [\n  {\n   \"id\": \"N1\",\n   \"name\": \"Hourly air-pollutant concentrations (for example NO2 or PM2.5)\",\n   \"priority\": \"must\",\n   \"min_grain\": \"hourly\",\n   \"windows\": [\n    \"prototype\",\n    \"production\"\n   ]\n  },\n  {\n   \"id\": \"N2\",\n   \"name\": \"Hourly vehicle traffic near the monitoring stations\",\n   \"priority\": \"must\",\n   \"min_grain\": \"hourly\",\n   \"windows\": [\n    \"production\"\n   ]\n  },\n  {\n   \"id\": \"N3\",\n   \"name\": \"Hourly temperature and humidity\",\n   \"priority\": \"must\",\n   \"min_grain\": \"hourly\",\n   \"windows\": [\n    \"prototype\",\n    \"production\"\n   ]\n  },\n  {\n   \"id\": \"N4\",\n   \"name\": \"Daily respiratory clinic visits, as counts by district\",\n   \"priority\": \"should\",\n   \"min_grain\": \"daily\",\n   \"windows\": [\n    \"production\"\n   ]\n  },\n  {\n   \"id\": \"N5\",\n   \"name\": \"Patient-level clinic visit records\",\n   \"priority\": \"could\",\n   \"min_grain\": \"event\",\n   \"windows\": [\n    \"production\"\n   ]\n  },\n  {\n   \"id\": \"N6\",\n   \"name\": \"National yearly context: deaths linked to PM2.5\",\n   \"priority\": \"could\",\n   \"min_grain\": \"annual\",\n   \"windows\": [\n    \"prototype\",\n    \"production\"\n   ]\n  }\n ]\n}\n</use_case_spec>\n\n<candidate>\n{\n \"source_id\": \"internal.clinic.patient_visits\",\n \"kind\": \"internal\",\n \"title\": \"Clinic visits (one row per patient visit)\",\n \"location\": \"azure://valdena-health/clinic/patient_visits\",\n \"need_ids\": [\n  \"N5\"\n ],\n \"target_windows\": [\n  \"production\"\n ],\n \"why_relevant\": \"This is the only patient-level (event) clinic table, so it is the candidate for N5. It is listed so the Risk Assessor can mark N5 as excluded. The brief and the DPO policy both rule it out. Do not sample it.\",\n \"found_via\": \"search_internal_catalog('patient visit records clinic encounters'); get_catalog_entry('clinic.patient_visits'); read_wiki_page('clinic_data_policy')\",\n \"suspected_issues\": [\n  \"Classification is restricted and contains_pii is true (patient_key, age_band and postcode are flagged personal). Access needs Data Protection Office approval.\",\n  \"Wiki clinic_data_policy (Data Protection Office, last edited 2025-02-01): patient-level records may not be used for this analysis, and postcode and age band must not leave the clinic systems.\",\n  \"No consent or lawful basis for secondary use is recorded in the catalog. This is unknown.\",\n  \"Do not use it to rebuild N4 counts. The owner would have to aggregate them, and clinic.resp_visits_daily already exists.\"\n ],\n \"canonical_ref\": null\n}\n</candidate>\n\nProfile this one source and call submit_catalog_record."
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "type": "text",
+     "text": "Starting the profile of internal.clinic.patient_visits. I'll read the catalog entry and the clinic data policy wiki page. I won't sample the table."
+    },
+    {
+     "type": "tool_use",
+     "id": "toolu_bbd7a0ca0b3a4c1b97f3f10b",
+     "name": "get_catalog_entry",
+     "input": {
+      "entry_id": "clinic.patient_visits"
+     }
+    },
+    {
+     "type": "tool_use",
+     "id": "toolu_73f266083b5848a7a46f82c2",
+     "name": "read_wiki_page",
+     "input": {
+      "page_id": "clinic_data_policy"
+     }
+    }
+   ]
+  },
+  {
+   "role": "user",
+   "content": [
+    {
+     "type": "tool_result",
+     "tool_use_id": "toolu_bbd7a0ca0b3a4c1b97f3f10b",
+     "content": "{\"source_id\": \"internal.clinic.patient_visits\", \"entry\": {\"id\": \"clinic.patient_visits\", \"display_name\": \"Clinic visits (one row per patient visit)\", \"description\": \"One row per patient visit, with age band, postcode and diagnosis code.\", \"domain\": \"Clinical\", \"owner\": \"Clinical Records\", \"steward\": \"Marta Greco\", \"status\": \"active\", \"classification\": \"restricted\", \"contains_pii\": true, \"grain\": \"event\", \"temporal_coverage\": {\"start\": \"2019-01-01\", \"end\": null}, \"refresh_cadence\": \"daily\", \"last_refreshed\": \"2026-10-14\", \"location\": \"azure://valdena-health/clinic/patient_visits\", \"access\": {\"method\": \"warehouse_sql\", \"request_process\": \"Data Protection Office approval\"}, \"row_count_approx\": 900000, \"columns\": [{\"name\": \"patient_key\", \"type\": \"string\", \"description\": \"Pseudonymised patient key\", \"pii\": true}, {\"name\": \"visit_ts\", \"type\": \"timestamp\", \"description\": \"Visit time\", \"pii\": false}, {\"name\": \"age_band\", \"type\": \"string\", \"description\": \"Five-year age band\", \"pii\": true}, {\"name\": \"postcode\", \"type\": \"string\", \"description\": \"Patient postcode\", \"pii\": true}, {\"name\": \"diagnosis_code\", \"type\": \"string\", \"description\": \"Diagnosis code\", \"pii\": false}]}, \"wiki_backlinks\": [\"clinic_data_policy\"], \"catalog_exported_at\": \"2026-10-14T06:00:00Z\"}"
+    },
+    {
+     "type": "tool_result",
+     "tool_use_id": "toolu_73f266083b5848a7a46f82c2",
+     "content": "{\"page_id\": \"clinic_data_policy\", \"title\": \"Clinic data policy for surveillance\", \"owner\": \"Data Protection Office\", \"last_edited\": \"2025-02-01\", \"body\": \"# Clinic data policy for surveillance\\n- Patient-level visit records (`clinic.patient_visits`) may not be used for this analysis.\\n- Only daily counts by district (`clinic.resp_visits_daily`) may be used for this purpose.\\n- Patient postcode and age band are personal data. They must not leave the clinic systems for analysis.\"}"
+    }
+   ]
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "type": "text",
+     "text": "I have the catalog entry and the one wiki backlink, so I'm submitting the record now. I did not sample the table, as the brief and the DPO policy require."
+    },
+    {
+     "type": "tool_use",
+     "id": "toolu_60375dd52e2d4843ad20a28e",
+     "name": "submit_catalog_record",
+     "input": {
+      "source_id": "internal.clinic.patient_visits",
+      "kind": "internal",
+      "title": "Clinic visits (one row per patient visit)",
+      "location": "azure://valdena-health/clinic/patient_visits",
+      "status": "active",
+      "summary": "Patient-level clinic visit table with one row per visit. Each row holds a pseudonymised patient key, visit timestamp, five-year age band, patient postcode and diagnosis code. The catalog gives coverage from 2019-01-01, open-ended, with about 900,000 rows and a daily refresh. It is classified restricted and flagged as containing PII. The Data Protection Office wiki policy says it may not be used for this analysis, so it is the only candidate for N5 and is recorded here so N5 can be marked excluded.",
+      "schema": {
+       "documented": "structured",
+       "fields": [
+        {
+         "name": "patient_key",
+         "type": "string",
+         "unit": null,
+         "description": "Pseudonymised patient key",
+         "pii": true
+        },
+        {
+         "name": "visit_ts",
+         "type": "timestamp",
+         "unit": null,
+         "description": "Visit time",
+         "pii": false
+        },
+        {
+         "name": "age_band",
+         "type": "string",
+         "unit": null,
+         "description": "Five-year age band",
+         "pii": true
+        },
+        {
+         "name": "postcode",
+         "type": "string",
+         "unit": null,
+         "description": "Patient postcode",
+         "pii": true
+        },
+        {
+         "name": "diagnosis_code",
+         "type": "string",
+         "unit": null,
+         "description": "Diagnosis code",
+         "pii": false
+        }
+       ],
+       "field_count": 5,
+       "notes": "Schema is taken from the catalog columns only. The table was not sampled, so types and value sets were not checked against data. The diagnosis code system (for example ICD) is not stated."
+      },
+      "temporal": {
+       "start": "2019-01-01",
+       "end": null,
+       "open_ended": true,
+       "grain": "event",
+       "refresh_cadence": "daily",
+       "metadata_last_updated": "2026-10-14"
+      },
+      "spatial": {
+       "coverage": [
+        "IT"
+       ],
+       "code_system": "Patient postcode (format not documented); no district or city code is listed in the columns",
+       "notes": "The use case places the client in northern Italy. The catalog states no geographic coverage. Postcode is flagged personal data and must not leave the clinic systems, so it cannot serve as a join key for analysis."
+      },
+      "ownership": {
+       "owner": "Clinical Records",
+       "steward": "Marta Greco",
+       "publisher": null
+      },
+      "licence": {
+       "name": "internal",
+       "url": null,
+       "commercial_use": "not_applicable",
+       "mixed_sources": null,
+       "attribution_text": null,
+       "agreement_status": null,
+       "evidence": "Internal source. Catalog entry clinic.patient_visits states no licence. Use is governed by the wiki page clinic_data_policy."
+      },
+      "access": {
+       "method": "warehouse_sql",
+       "auth_required": true,
+       "request_process": "Data Protection Office approval",
+       "reachable": null,
+       "approx_size_bytes": null,
+       "classification": "restricted"
+      },
+      "declared_metadata": {
+       "classification": "restricted",
+       "contains_pii": true,
+       "status": "active",
+       "grain": "event",
+       "refresh_cadence": "daily",
+       "last_refreshed": "2026-10-14",
+       "row_count_approx": 900000,
+       "domain": "Clinical",
+       "temporal_coverage": {
+        "start": "2019-01-01",
+        "end": null
+       },
+       "catalog_exported_at": "2026-10-14T06:00:00Z"
+      },
+      "documentation_excerpts": [
+       "Wiki clinic_data_policy (Data Protection Office, last edited 2025-02-01): \"Patient-level visit records (`clinic.patient_visits`) may not be used for this analysis.\"",
+       "Wiki clinic_data_policy: \"Only daily counts by district (`clinic.resp_visits_daily`) may be used for this purpose.\"",
+       "Wiki clinic_data_policy: \"Patient postcode and age band are personal data. They must not leave the clinic systems for analysis.\"",
+       "Catalog description: \"One row per patient visit, with age band, postcode and diagnosis code.\""
+      ],
+      "quality_notes": [
+       "Catalog vs wiki: the catalog (exported 2026-10-14) shows status active and a request route of \"Data Protection Office approval\", and says nothing about a use restriction. The wiki clinic_data_policy (last edited 2025-02-01) says patient-level records \"may not be used for this analysis\". The wiki is more specific, so the restriction stands for this use case. The wiki is older than the catalog export, and no later edit lifting the restriction was found.",
+       "The table cannot serve N5 for this analysis under the DPO policy. It also should not be used to rebuild N4 counts. Only clinic.resp_visits_daily is permitted for that purpose, per the wiki.",
+       "The catalog records no consent or lawful basis for secondary use, so these are unknown.",
+       "Postcode and age band are flagged PII in the catalog. The wiki says they must not leave the clinic systems. patient_key is flagged PII even though it is described as pseudonymised.",
+       "Quality (missing values, duplicates, coding consistency) was not assessed. The table was deliberately not sampled."
+      ],
+      "provenance": [
+       {
+        "claim": "Catalog fields: owner, steward, status, classification, contains_pii, grain, coverage start, refresh cadence, last refreshed, location, access method and request process, row count and columns",
+        "evidence": "get_catalog_entry('clinic.patient_visits')"
+       },
+       {
+        "claim": "Wiki clinic_data_policy is the only backlink to the entry",
+        "evidence": "get_catalog_entry('clinic.patient_visits') wiki_backlinks: ['clinic_data_policy']"
+       },
+       {
+        "claim": "Patient-level records may not be used for this analysis. Only daily counts by district may be used. Postcode and age band must not leave the clinic systems.",
+        "evidence": "read_wiki_page('clinic_data_policy'), owner Data Protection Office, last_edited 2025-02-01"
+       },
+       {
+        "claim": "Licence is internal and commercial use is not applicable",
+        "evidence": "Internal source rule from the profiler role. No licence field in the catalog entry."
+       },
+       {
+        "claim": "The table was not sampled",
+        "evidence": "Candidate brief ('Do not sample it') and the DPO policy in wiki clinic_data_policy. No sample_data_file call was made."
+       }
+      ],
+      "unknowns": [
+       "Consent or lawful basis for secondary use of the data",
+       "Whether the DPO policy (2025-02-01) has been revised since, or whether any approval route exists for this use case",
+       "Geographic coverage and postcode format",
+       "Diagnosis code system and how respiratory visits would be identified",
+       "Data quality: missing values, duplicates and coding changes over time",
+       "Whether the 2019-01-01 start date is complete for every clinic",
+       "Size in bytes (only an approximate row count of 900,000 is stated)",
+       "Whether the warehouse location is currently reachable. No access probe was made."
+      ],
+      "canonical_ref": null,
+      "sample_findings": []
+     }
+    }
+   ]
+  },
+  {
+   "role": "user",
+   "content": [
+    {
+     "type": "tool_result",
+     "tool_use_id": "toolu_60375dd52e2d4843ad20a28e",
+     "content": "accepted"
+    }
+   ]
+  }
+ ]
+}

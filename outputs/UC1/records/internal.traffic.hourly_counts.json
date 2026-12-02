@@ -1,0 +1,143 @@
+{
+  "source_id": "internal.traffic.hourly_counts",
+  "kind": "internal",
+  "title": "Road traffic counts (hourly)",
+  "location": "azure://valdena-health/mobility/traffic_hourly",
+  "status": "active",
+  "summary": "Hourly vehicle counts per road counter (counter_id, ts_local, vehicles) from counters near the city monitoring stations, owned by the Mobility Office. The catalog gives coverage from 2021-01-01, open-ended, with hourly refresh (last refreshed 2026-10-12) and about 15 million rows. The counters were replaced on 2024-03-18, so counts before that date are per direction and counts from that date are both directions combined. That is a structural break inside the 2024-2025 production window, and the catalog does not mention it.",
+  "schema": {
+    "documented": "structured",
+    "fields": [
+      {
+        "name": "counter_id",
+        "type": "string",
+        "unit": null,
+        "description": "Road counter code",
+        "pii": false
+      },
+      {
+        "name": "ts_local",
+        "type": "timestamp",
+        "unit": null,
+        "description": "Hour start, local time",
+        "pii": false
+      },
+      {
+        "name": "vehicles",
+        "type": "integer",
+        "unit": "vehicles per hour",
+        "description": "Vehicles counted in the hour",
+        "pii": false
+      }
+    ],
+    "field_count": 3,
+    "notes": "No direction column, no coordinates and no station mapping field. Before 2024-03-18 per-direction counts imply either a direction column or separate counter_ids, but neither is documented."
+  },
+  "temporal": {
+    "start": "2021-01-01",
+    "end": null,
+    "open_ended": true,
+    "grain": "hourly",
+    "refresh_cadence": "hourly",
+    "metadata_last_updated": "2026-10-12"
+  },
+  "spatial": {
+    "coverage": [
+      "Valdena (northern Italy)"
+    ],
+    "code_system": "internal counter_id codes; no coordinates or station codes documented",
+    "notes": "Described only as 'road counters near the monitoring stations'. No counter-to-station mapping or counter coordinates found in the catalog or wiki."
+  },
+  "ownership": {
+    "owner": "Mobility Office",
+    "steward": "Luca Ferri",
+    "publisher": null
+  },
+  "licence": {
+    "name": "internal",
+    "url": null,
+    "commercial_use": "not_applicable",
+    "mixed_sources": null,
+    "attribution_text": null,
+    "agreement_status": null,
+    "evidence": "Internal source. Catalog entry traffic.hourly_counts, classification 'internal'."
+  },
+  "access": {
+    "method": "warehouse_sql",
+    "auth_required": true,
+    "request_process": "Request to the Mobility Office",
+    "reachable": true,
+    "approx_size_bytes": null,
+    "classification": "internal"
+  },
+  "declared_metadata": {
+    "contains_pii": false,
+    "classification": "internal",
+    "status": "active",
+    "grain": "hourly",
+    "refresh_cadence": "hourly",
+    "last_refreshed": "2026-10-12",
+    "temporal_coverage": {
+      "start": "2021-01-01",
+      "end": null
+    },
+    "row_count_approx": 15000000,
+    "catalog_exported_at": "2026-10-14T06:00:00Z"
+  },
+  "documentation_excerpts": [
+    "Wiki counter_replacement_2024 (last edited 2024-04-02): \"On 2024-03-18 the road counters were replaced.\"",
+    "Wiki counter_replacement_2024: \"Before that date, counts were recorded per direction. From 2024-03-18, counts are both directions combined.\"",
+    "Wiki counter_replacement_2024: \"Do not compare counts across the change without adjusting for it. The catalog entry for `traffic.hourly_counts` has no note about this.\"",
+    "Catalog description: \"Vehicles counted per hour by road counters near the monitoring stations.\"",
+    "Catalog column ts_local: \"Hour start, local time\""
+  ],
+  "quality_notes": [
+    "Structural break inside the production window (2024-01-01 to 2025-12-31). The wiki (last edited 2024-04-02) says counters were replaced on 2024-03-18, with per-direction counts before and both directions combined after. The catalog entry (exported 2026-10-14, last_refreshed 2026-10-12) has no note about this and shows a continuous series from 2021-01-01. The wiki is more specific, so it should be used. About 2.5 months of the production window (2024-01-01 to 2024-03-17) are on the old basis.",
+    "How per-direction data is stored before 2024-03-18 is not documented. It could be two rows per counter-hour, or separate counter_ids. Summing directions or reconciling counter_ids may be needed, and the old and new counter_ids may differ.",
+    "ts_local is local time, while the air-quality table airq.station_readings uses ts_utc (per its catalog column description). DST changes will create a missing hour in spring and a duplicated hour in autumn, so conversion to UTC is needed before joining.",
+    "No counter-to-station mapping or counter coordinates were found in the catalog, the traffic wiki page or the station_network wiki page. N2 (traffic near the monitoring stations) cannot be joined to station readings without one.",
+    "Not documented: whether outages are stored as zero or as missing rows, and whether there are sentinel values or a data quality flag. Only the catalog and wiki were read; no data was sampled.",
+    "Related finding from wiki station_network (last edited 2024-07-01): station VR-03 (Via Roma) was switched off on 2024-06-30. Traffic near that station may have no matching air-quality readings after that date.",
+    "The catalog covers the whole window (2021 start), but the data was not sampled. Actual completeness of 2024-2025 is not verified."
+  ],
+  "provenance": [
+    {
+      "claim": "Catalog fields: owner, steward, status, classification, grain, coverage, refresh, row count, columns, access",
+      "evidence": "get_catalog_entry('traffic.hourly_counts')"
+    },
+    {
+      "claim": "Counter replacement on 2024-03-18 changed counts from per direction to both directions combined; catalog has no note",
+      "evidence": "read_wiki_page('counter_replacement_2024'), last_edited 2024-04-02"
+    },
+    {
+      "claim": "No counter-to-station mapping or coordinates found; only the counter_replacement_2024 and station_network wiki pages hit",
+      "evidence": "search_internal_catalog('traffic counter station mapping coordinates outage')"
+    },
+    {
+      "claim": "Station VR-03 switched off on 2024-06-30; the other stations report from 2023-01-01",
+      "evidence": "read_wiki_page('station_network'), last_edited 2024-07-01"
+    },
+    {
+      "claim": "Air-quality table uses UTC timestamps (ts_utc)",
+      "evidence": "search_internal_catalog result snippet for airq.station_readings"
+    },
+    {
+      "claim": "Licence is internal; access is by request to the Mobility Office via warehouse SQL",
+      "evidence": "get_catalog_entry('traffic.hourly_counts') fields classification, access.method, access.request_process"
+    }
+  ],
+  "unknowns": [
+    "Counter-to-monitoring-station mapping and counter coordinates (no source found)",
+    "How per-direction data is stored before 2024-03-18 (direction column, separate counter_ids, or two rows)",
+    "Whether counter_ids changed at the 2024-03-18 replacement",
+    "Whether outages are recorded as zero or as missing hours, and any sentinel or quality flag values",
+    "Actual completeness and gaps in 2024-2025 (data not sampled)",
+    "Number of counters",
+    "Size in bytes (only an approximate row count of 15,000,000 is stated)",
+    "Time-zone handling of ts_local on DST-change days (assumed local time per the column description only)",
+    "Turnaround time and conditions for the Mobility Office access request",
+    "Whether any approved-purpose restrictions apply (none stated)"
+  ],
+  "canonical_ref": null,
+  "sample_findings": []
+}

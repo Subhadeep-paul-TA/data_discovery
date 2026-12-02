@@ -1,0 +1,22 @@
+{
+  "use_case": "UC1",
+  "model": "claude-code:claude-sonnet-5-5",
+  "stages": {
+    "profile": 157.0
+  },
+  "totals": {
+    "llm_calls": 27,
+    "input_tokens": 199072,
+    "output_tokens": 36032,
+    "cache_read_input_tokens": 103131,
+    "tool_calls": 27,
+    "tool_errors": 2,
+    "http_requests": 8,
+    "http_refused": 2
+  },
+  "warnings": [
+    "dataset link host 'catalog.data.gov' is not allowlisted; inspection will be refused (gap G6)",
+    "profiling failed for link.europa_sdg_11_52_099aa6: profiler__link.europa_sdg_11_52_099aa6: Claude Code call failed 4 times (last error: native_tool_call)"
+  ],
+  "finished_at": "2026-12-02T12:34:14Z"
+}

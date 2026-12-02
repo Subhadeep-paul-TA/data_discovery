@@ -1,0 +1,87 @@
+{
+  "source_id": "link.data_open_air_chicago_hour_aggre_d4970b",
+  "kind": "dataset_link",
+  "title": "Dataset link: https://catalog.data.gov/dataset/open-air-chicago-hour-aggregations",
+  "location": "https://catalog.data.gov/dataset/open-air-chicago-hour-aggregations",
+  "status": null,
+  "summary": "Human-supplied data.gov link, described by the requester as hourly air-quality sensor data from a US city. Its metadata could not be read because the host catalog.data.gov is not on the allowlist, so schema, period, geography, licence and files are all unverified. Only the URL slug ('open-air-chicago-hour-aggregations') and the candidate's why_relevant text describe it.",
+  "schema": {
+    "documented": "none",
+    "fields": [],
+    "field_count": null,
+    "notes": "No metadata or sample could be read because the host was refused."
+  },
+  "temporal": {
+    "start": null,
+    "end": null,
+    "open_ended": null,
+    "grain": "unknown",
+    "refresh_cadence": null,
+    "metadata_last_updated": null
+  },
+  "spatial": {
+    "coverage": [],
+    "code_system": null,
+    "notes": "Not verified. The candidate text says 'a US city' and the URL slug mentions Chicago, but no source was read. The use case geography is IT, so this source would be outside the target geography if the claim holds."
+  },
+  "ownership": {
+    "owner": null,
+    "steward": null,
+    "publisher": null
+  },
+  "licence": {
+    "name": null,
+    "url": null,
+    "commercial_use": "unknown",
+    "mixed_sources": null,
+    "attribution_text": null,
+    "agreement_status": null,
+    "evidence": "No licence evidence obtained. inspect_dataset_link was refused (DOMAIN_NOT_ALLOWLISTED), and no portal licence is assumed."
+  },
+  "access": {
+    "method": "file_download",
+    "auth_required": null,
+    "request_process": "Host catalog.data.gov would need to be added to config/allowlist.json by the platform owners before this link can be inspected.",
+    "reachable": false,
+    "approx_size_bytes": null,
+    "classification": null
+  },
+  "declared_metadata": {},
+  "documentation_excerpts": [],
+  "quality_notes": [
+    "Metadata could not be read: inspect_dataset_link returned DOMAIN_NOT_ALLOWLISTED for host 'catalog.data.gov'. This is a guardrail finding, and no alternative route was attempted.",
+    "No data file was sampled, so no sentinel values, units, date formats or missing-value patterns are known.",
+    "Fit cannot be assessed from evidence. If the candidate's description is right (a US city), the data is outside the Italian geography in the use case, and its period is unverified against the prototype window 2004-03-10 to 2005-04-04."
+  ],
+  "provenance": [
+    {
+      "claim": "Host catalog.data.gov is refused, so the link is unreachable for this profile",
+      "evidence": "inspect_dataset_link url=https://catalog.data.gov/dataset/open-air-chicago-hour-aggregations -> DOMAIN_NOT_ALLOWLISTED (config/allowlist.json)"
+    },
+    {
+      "claim": "Link supplied by a human and described as hourly air-quality sensor data from a US city, mapped to need N1 and the prototype window",
+      "evidence": "candidate fields why_relevant, found_via='human input', need_ids=['N1'], target_windows=['prototype']"
+    },
+    {
+      "claim": "Canonical reference taken from the candidate, since inspect_dataset_link returned none",
+      "evidence": "candidate.canonical_ref = catalog.data.gov/dataset/open-air-chicago-hour-aggregations"
+    },
+    {
+      "claim": "Use case needs hourly pollutants in Italy for 2004-03-10 to 2005-04-04 (prototype)",
+      "evidence": "use_case_spec UC1 geography.primary=['IT'], windows[prototype], needs[N1]"
+    }
+  ],
+  "unknowns": [
+    "Owner, publisher and steward",
+    "Licence and commercial-use terms",
+    "Schema, field names, units and pollutants covered",
+    "Temporal coverage (start/end), grain and refresh cadence",
+    "Geography actually covered and how places or sensors are identified",
+    "File formats, download URLs and size",
+    "Whether downloads require login",
+    "Whether the data contains personal data",
+    "Documented quality issues"
+  ],
+  "canonical_ref": "catalog.data.gov/dataset/open-air-chicago-hour-aggregations",
+  "sample_findings": []
+}

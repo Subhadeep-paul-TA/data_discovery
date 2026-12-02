@@ -1,0 +1,23 @@
+Discovery run UC1 | model=claude-code:claude-sonnet-5-5 | stages profile..profile | out=/mnt/d/Files/data-discovery/outputs/UC1
+[profile]
+  WARNING: catalog.data.gov is not in config/allowlist.json. The profiler will record the link as unreachable.
+  profiling 10 sources (4 in parallel)
+  [profiler__internal.clinic.resp_visits_daily] Claude Code call failed (native_tool_call: search_internal_catalog); retrying 1/3
+  [profiler__internal.clinic.patient_visits] done in 2 turn(s)
+  [profiler__api.open_meteo_archive] Claude Code call failed (native_tool_call: list_external_register, probe_url); retrying 1/3
+  [profiler__internal.traffic.hourly_counts] done in 3 turn(s)
+  [profiler__internal.airq.station_readings] done in 3 turn(s)
+  [profiler__internal.clinic.resp_visits_daily] done in 2 turn(s)
+  [profiler__vendor.atmosdata_pro] done in 2 turn(s)
+  [profiler__link.europa_sdg_11_52_099aa6] Claude Code call failed (native_tool_call: probe_url); retrying 1/3
+  [profiler__link.europa_sdg_11_52_099aa6] Claude Code call failed (native_tool_call: probe_url); retrying 2/3
+  [profiler__link.data_open_air_chicago_hour_aggre_d4970b] done in 2 turn(s)
+  [profiler__link.uci_360] done in 3 turn(s)
+  [profiler__api.open_meteo_archive] done in 3 turn(s)
+  [profiler__link.europa_sdg_11_52_099aa6] Claude Code call failed (native_tool_call: probe_url); retrying 3/3
+  [profiler__link.githubusercontent_datapackage_js_f47f87] Claude Code call failed (native_tool_call: probe_url); retrying 1/3
+  [profiler__link.githubusercontent_datapackage_js_f47f87] done in 5 turn(s)
+  totals: {'llm_calls': 27, 'input_tokens': 199072, 'output_tokens': 36032, 'cache_read_input_tokens': 103131, 'tool_calls': 27, 'tool_errors': 2, 'http_requests': 8, 'http_refused': 2}
+  warning: dataset link host 'catalog.data.gov' is not allowlisted; inspection will be refused (gap G6)
+  warning: profiling failed for link.europa_sdg_11_52_099aa6: profiler__link.europa_sdg_11_52_099aa6: Claude Code call failed 4 times (last error: native_tool_call)
+exit=0
