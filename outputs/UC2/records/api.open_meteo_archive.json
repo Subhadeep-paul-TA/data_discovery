@@ -1,0 +1,187 @@
+{
+  "source_id": "api.open_meteo_archive",
+  "kind": "public_api",
+  "title": "Open-Meteo Historical Weather API (reanalysis)",
+  "location": "https://archive-api.open-meteo.com/v1/archive",
+  "status": "active",
+  "summary": "Open-Meteo's historical weather API returns gridded reanalysis weather for any latitude/longitude, as hourly or daily variables. The daily variable temperature_2m_max (°C) answers need N3 (daily maximum temperature). It answered for both ends of the needed windows (2023-06-01..03 and 2026-03-29..31) with Milan coordinates and timezone Europe/Rome. The free tier is licensed non-commercial only, while the register approves 'production' use, so this needs Legal review before the shop uses it.",
+  "schema": {
+    "documented": "structured",
+    "fields": [
+      {
+        "name": "daily.time",
+        "type": "string (ISO 8601 date)",
+        "unit": null,
+        "description": "Local calendar date in the requested timezone",
+        "pii": false
+      },
+      {
+        "name": "daily.temperature_2m_max",
+        "type": "number",
+        "unit": "°C",
+        "description": "Daily maximum air temperature at 2 m (reanalysis grid cell)",
+        "pii": false
+      },
+      {
+        "name": "hourly.time",
+        "type": "string (ISO 8601 datetime)",
+        "unit": null,
+        "description": "Hourly timestamps. Returned only because the register default_query adds hourly variables to every call.",
+        "pii": false
+      },
+      {
+        "name": "hourly.temperature_2m",
+        "type": "number",
+        "unit": "°C",
+        "description": "Hourly 2 m air temperature",
+        "pii": false
+      },
+      {
+        "name": "hourly.shortwave_radiation",
+        "type": "number",
+        "unit": "W/m²",
+        "description": "Hourly shortwave radiation",
+        "pii": false
+      },
+      {
+        "name": "latitude / longitude",
+        "type": "number",
+        "unit": "degrees",
+        "description": "Centre of the grid cell actually used, not the requested point",
+        "pii": false
+      },
+      {
+        "name": "elevation",
+        "type": "number",
+        "unit": "m",
+        "description": "Grid cell elevation",
+        "pii": false
+      },
+      {
+        "name": "utc_offset_seconds / timezone / timezone_abbreviation",
+        "type": "number/string",
+        "unit": null,
+        "description": "Timezone metadata of the response",
+        "pii": false
+      }
+    ],
+    "field_count": null,
+    "notes": "Units come with each response (daily_units, hourly_units). The probes returned one numeric value per day with no missing values in the first three values shown, but only 3 days per end were checked. The full daily variable list was not read from docs_url."
+  },
+  "temporal": {
+    "start": null,
+    "end": null,
+    "open_ended": null,
+    "grain": "daily",
+    "refresh_cadence": null,
+    "metadata_last_updated": "Licence page Last-Modified header: Wed, 02 Dec 2026 12:32:14 GMT. Terms page: Wed, 02 Dec 2026 14:35:36 GMT."
+  },
+  "spatial": {
+    "coverage": [
+      "IT"
+    ],
+    "code_system": "coordinates (decimal-degree latitude/longitude; the API snaps to a grid cell)",
+    "notes": "Global API. No source names the shop's city, so the probes used Milan (45.46, 9.19) as an ASSUMPTION for northern Italy. The API returned grid centre 45.448154, 9.169279 at 138 m elevation. The final coordinates must be a justified choice, and timezone should be Europe/Rome (register default is UTC)."
+  },
+  "ownership": {
+    "owner": "Open-Meteo (Patrick Zippenfenig, Bürglen UR, Switzerland)",
+    "steward": null,
+    "publisher": "Open-Meteo.com; upstream reanalysis credited to Copernicus Climate Change Service (C3S) among other providers"
+  },
+  "licence": {
+    "name": "CC BY 4.0 (API data); free API access restricted to non-commercial use",
+    "url": "https://open-meteo.com/en/licence",
+    "commercial_use": "no",
+    "mixed_sources": true,
+    "attribution_text": "Weather data by Open-Meteo.com, with a link next to any place the data is displayed. The licence page also requires a link to the licence and a statement of any changes.",
+    "agreement_status": "Register: not_required_open_data, approved purposes prototyping and production. Terms page: the free API is for non-commercial use only. Commercial use needs a paid subscription (Standard, Professional or Enterprise). A gelato shop is a commercial entity, so production use likely needs a paid plan. Legal should confirm.",
+    "evidence": "probe_url https://open-meteo.com/en/licence says 'API data are offered under Attribution 4.0 International (CC BY 4.0)', and lists upstream sources with different licences (CC-BY, CC-BY-SA, C3S licence and others). probe_url https://open-meteo.com/en/terms says 'You may only use the free API services for non-commercial purposes', gives 'Commercial products or promotional activities' as a commercial example, and has a plan table with Commercial use ❌ for Free / Open-Access and ✅ for paid plans. The terms page was truncated in the probe output, so the exact wording on 'undisclosed research at commercial entities' and pricing was not read in full."
+  },
+  "access": {
+    "method": "rest_api",
+    "auth_required": false,
+    "request_process": "Free tier needs no key. Limits: under 10,000 calls/day, 5,000/hour, 600/minute, per IP and application. Commercial use needs a paid API subscription (see pricing page, not read).",
+    "reachable": true,
+    "approx_size_bytes": 2589,
+    "classification": "public"
+  },
+  "declared_metadata": {
+    "register_agreement_status": "not_required_open_data",
+    "register_approved_purposes": [
+      "prototyping",
+      "production"
+    ],
+    "register_default_query": {
+      "latitude": "45.46",
+      "longitude": "9.19",
+      "start_date": "2014-01-01",
+      "end_date": "2014-01-03",
+      "hourly": "temperature_2m,shortwave_radiation",
+      "timezone": "UTC"
+    },
+    "register_param_notes": "latitude/longitude decimal degrees; start_date/end_date YYYY-MM-DD; hourly or daily variable lists. Keep probe ranges to a few days.",
+    "docs_url": "https://open-meteo.com/en/docs/historical-weather-api",
+    "terms_url": "https://open-meteo.com/en/licence"
+  },
+  "documentation_excerpts": [
+    "API data are offered under Attribution 4.0 International (CC BY 4.0)",
+    "You may only use the free API services for non-commercial purposes.",
+    "Commercial products or promotional activities. [listed as commercial use]",
+    "Commercial use ❌ ✅ ✅ ✅ [columns: Free / Open-Access API, Standard, Professional, Enterprise]",
+    "Weather reanalysis, air quality forecasts and elevation data from Copernicus Climate Change Service C3S",
+    "Open-Meteo assumes no responsibility for any inaccuracies or omissions in the data, their availability... The accuracy and completeness of the data products and their uninterrupted provision are not guaranteed"
+  ],
+  "quality_notes": [
+    "Licence conflict: the register lists approved purposes 'prototyping, production' and agreement 'not_required_open_data'. The provider's Terms page (read 2026-12-02) limits the free API to non-commercial use and puts commercial use on paid plans. The licence page says CC BY 4.0, which on its own allows commercial reuse. Record both. Prototyping is fine, but production use by a commercial shop needs Legal confirmation and probably a paid plan.",
+    "The register default query is hourly with timezone UTC and Milan coordinates, and it is merged into every call. My probes asked for daily=temperature_2m_max, but the requested URLs still carried hourly=temperature_2m,shortwave_radiation, so responses included hourly arrays (72 values per 3 days). A real pipeline should clear or override the hourly parameter.",
+    "Both ends of the needed windows responded with HTTP 200 and daily values. 2023-06-01..03 gave temperature_2m_max 25.3, 25.7, 24.9 °C. 2026-03-29..31 gave 18.2, 19.2, 15.5 °C. Only 3 days per end were probed, so completeness for 2023-06-01..2026-03-31 is not verified and gaps in between are unchecked.",
+    "Data is reanalysis on a grid. The returned grid point differs slightly from the requested coordinates (45.448154, 9.169279 against 45.46, 9.19) at 138 m elevation. It can differ from a station reading at the shop, especially in mountainous or lakeside areas of northern Italy.",
+    "The Italian shop location is not stated by any source, so the coordinates are an assumption.",
+    "The 2026-03-31 value was available when probed on 2026-12-02. That is about 8 months of lag, so the lag observed is no more than that. The minimum lag and the update cadence are not documented in what I read.",
+    "Upstream reanalysis (C3S and others) carries its own licences, so mixed_sources is true. No upstream was read in detail.",
+    "Terms page: the provider gives no warranty on accuracy, completeness or availability."
+  ],
+  "provenance": [
+    {
+      "claim": "Endpoint, register agreement status, approved purposes, default query and terms URL",
+      "evidence": "list_external_register -> api.open_meteo_archive"
+    },
+    {
+      "claim": "Data licence is CC BY 4.0 with attribution link requirement; upstream providers carry other licences",
+      "evidence": "probe_url https://open-meteo.com/en/licence"
+    },
+    {
+      "claim": "Free API is non-commercial only; commercial use needs paid plans; rate limits",
+      "evidence": "probe_url https://open-meteo.com/en/terms"
+    },
+    {
+      "claim": "2023-06-01..03 returned daily temperature_2m_max with °C units, grid point 45.448154/9.169279, elevation 138 m",
+      "evidence": "call_public_api api.open_meteo_archive start_date=2023-06-01 end_date=2023-06-03 daily=temperature_2m_max timezone=Europe/Rome"
+    },
+    {
+      "claim": "2026-03-29..31 returned daily temperature_2m_max, so the end of the recent window is covered",
+      "evidence": "call_public_api api.open_meteo_archive start_date=2026-03-29 end_date=2026-03-31 daily=temperature_2m_max timezone=Europe/Rome"
+    },
+    {
+      "claim": "Hourly variables were still requested because of the register default_query merge",
+      "evidence": "url field in both call_public_api results: ...hourly=temperature_2m,shortwave_radiation...&daily=temperature_2m_max"
+    }
+  ],
+  "unknowns": [
+    "Earliest date the archive covers (only 2023-06-01 and later were probed).",
+    "Latest available date and typical lag behind real time.",
+    "Refresh cadence.",
+    "Which reanalysis model and resolution served these queries (docs_url not read).",
+    "Pricing and terms of the paid commercial plans (pricing page not read).",
+    "Whether Legal has approved production use under the free tier. The register says production is approved, but the provider's terms restrict it.",
+    "The shop's actual city and coordinates.",
+    "Data completeness and missing values across the full windows.",
+    "Whether the Terms page, which was truncated, contains further restrictions."
+  ],
+  "canonical_ref": null,
+  "sample_findings": [
+    "daily.temperature_2m_max: numeric in °C, 3 of 3 values present in each probe (25.3, 25.7, 24.9 for 2023-06-01..03; 18.2, 19.2, 15.5 for 2026-03-29..31). No sentinel values seen, but the sample is tiny.",
+    "daily.time: ISO date strings (YYYY-MM-DD) in the requested timezone Europe/Rome.",
+    "hourly.temperature_2m and hourly.shortwave_radiation: returned only because of the register default query. 72 values per 3-day probe. They are not needed for N3."
+  ]
+}

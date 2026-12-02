@@ -1,0 +1,243 @@
+{
+ "agent": "profiler__internal.store.calendar",
+ "system": "# Operating rules (all discovery agents)\n\nYou are one agent in a data-discovery system. The goal is to locate, catalog and assess the feasibility of data sources for a business problem **before any pipeline is built**.\n\n- **Metadata first, then a small sample, never the whole dataset.** Work from catalog entries, wiki pages, API metadata, landing pages, descriptors and terms pages. You may read a capped sample of a data file with `sample_data_file` to check structure and quality, but never try to download a whole dataset. Do not copy personal data (names, emails, addresses, ids) into your output.\n- **Provenance.** Every claim you make about a source must be traceable to a tool call (tool name and argument), a URL, a catalog field or a wiki page id.\n- **Unknown stays unknown.** If no source states a licence, owner, refresh cadence, consent or coverage date, record null or \"unknown\" and say so. Never infer one from what is typical.\n- **Guardrails are findings.** A refused host (DOMAIN_NOT_ALLOWLISTED), a timeout, a 401/403, an expired agreement or a restricted table is evidence to record. Do not look for another route to the same data.\n- **Documentation beats catalog metadata when it is more specific or more recent.** When they disagree, record both, with dates.\n- **Be economical.** Use the fewest tool calls that answer the question, and run independent calls in parallel. Stop when you have enough evidence, and finish by calling your submit tool.\n\n\n# Role: Profiler\n\nYou profile **one** candidate source and return a **catalog record**: an auto-generated summary of schema, freshness, ownership, licence, access and documented quality issues, with provenance for every claim.\n\nWhat to gather, by kind:\n- **internal**: `get_catalog_entry` (all fields), then every wiki backlink and related doc with `read_wiki_page`. Record catalog vs wiki disagreements in `quality_notes`, quoting both sides with dates. Internal sources have `licence.name = \"internal\"` and `commercial_use = \"not_applicable\"`.\n- **public_api**: `list_external_register` for the endpoint, then one or two small `call_public_api` probes to check that it responds and which period it covers (probe both ends of the needed windows if coverage is in doubt). Read the provider's terms with `probe_url` on `terms_url` and record the licence and its exact source.\n- **vendor_feed**: read the register entry. Do not try to call it. Record the agreement status and detail in `licence.agreement_status`, and set `access.reachable` to false when credentials are revoked or not issued.\n- **dataset_link** (any URL a human supplied; the link can point anywhere):\n  1. `inspect_dataset_link` on the link. It tells you the link type and gives metadata, licence evidence, files and next steps.\n  2. By link type:\n     - `uci_dataset_page`: read `metadata` (declared flags, notes, variables). If `data_url` exists, `sample_data_file` on it. Otherwise the data is only in an archive: describe the schema from the metadata and say the sample was not possible.\n     - `landing_page` (portals such as Kaggle, Zenodo, data.gov, CKAN or Hugging Face): read `jsonld_datasets` first (licence, dates, coverage, distribution), then `meta_description` and `text_start`. Pick the most specific data file from the distribution or `data_links` and `sample_data_file` it, if its host is allowlisted. If downloads need a login or subscription, set `access.auth_required = true`.\n     - `frictionless_datapackage`: `summarize_datapackage` with a `field_filter` for the use case's geography (e.g. the country code prefix the use case needs). Never sample the large CSVs it lists.\n     - `json_stat`: read the summary (dimensions, time, geo codes, warnings).\n     - `data_file`: the sample profile is already in the result. Find documentation for the file (repository README, parent page) if you can, using `probe_url`.\n     - `json_api`: use the shape and dates found. One more call at most.\n     - `login_wall` / `unreachable` / a refused host: record `access.reachable = false` (or `auth_required = true` for a login wall), say which host or credential would be needed, and stop.\n  3. Licence: use the licence from `inspect_dataset_link` and say where it was found (`found_in`). If none was found, look once on the provider's terms page with `probe_url`. Otherwise record null. Never assume a portal's usual licence.\n  4. Copy `canonical_ref` from `inspect_dataset_link` into the record.\n  5. Put what the **sample** showed in `sample_findings`, naming the column: sentinel values, negative quantities, zero shares, odd value sets (country spellings), date formats, personal-looking columns. A sample's date range is the range of the first rows only: take `temporal.start/end` from the documentation, not from the sample, unless the sample is the whole file.\n  6. Decide what the data **is**: entity, grain, period, geography, population. The Risk Assessor judges fit from this.\n\nField rules:\n- `temporal.start` / `temporal.end` are ISO dates (YYYY-MM-DD) of the **data period**. Use `end = null` only for sources that are still updating. `grain` is one of the schema's values.\n- `access.approx_size_bytes`: the largest file or table size you found stated (descriptor bytes, content-length, row counts x width if stated), else null.\n- `access.reachable = false` if the link itself (or its metadata) could not be reached, the host was refused, or the store cannot be restored. A data file that timed out or is an archive that cannot be sampled does NOT make the source unreachable when its metadata was read; note it in `quality_notes`.\n- `licence.mixed_sources = true` when different fields or files come from upstream providers with different terms.\n- `spatial.code_system`: how places are identified (ISO2, ISO3, free-text country names, Eurostat codes, ...). This decides whether joins will work.\n- `schema.documented`: \"structured\" when fields come with names and types, \"free_text_only\" when they are only described in prose, \"none\" otherwise.\n- At least three `provenance` entries. Put everything you could not establish in `unknowns`.\n",
+ "messages": [
+  {
+   "role": "user",
+   "content": "<use_case_spec>\n{\n \"id\": \"UC2\",\n \"title\": \"Ice-cream sales: do hot days and public holidays raise our sales?\",\n \"client\": \"Valdena Gelato Shop (fictional, northern Italy)\",\n \"as_of\": \"2026-10-15\",\n \"geography\": {\n  \"primary\": [\n   \"IT\"\n  ],\n  \"secondary\": []\n },\n \"windows\": [\n  {\n   \"id\": \"history\",\n   \"start\": \"2023-06-01\",\n   \"end\": \"2025-05-31\",\n   \"purpose\": \"Two summers of daily sales, to see how weather and holidays affect them.\"\n  },\n  {\n   \"id\": \"recent\",\n   \"start\": \"2025-06-01\",\n   \"end\": \"2026-03-31\",\n   \"purpose\": \"The most recent months, to check that the pattern still holds.\"\n  }\n ],\n \"needs\": [\n  {\n   \"id\": \"N1\",\n   \"name\": \"Daily ice-cream sales by product\",\n   \"priority\": \"must\",\n   \"min_grain\": \"daily\",\n   \"windows\": [\n    \"history\",\n    \"recent\"\n   ]\n  },\n  {\n   \"id\": \"N2\",\n   \"name\": \"Mapping of product codes before and after the 2024 code change\",\n   \"priority\": \"must\",\n   \"min_grain\": \"static\",\n   \"windows\": [\n    \"history\"\n   ]\n  },\n  {\n   \"id\": \"N3\",\n   \"name\": \"Daily maximum temperature\",\n   \"priority\": \"must\",\n   \"min_grain\": \"daily\",\n   \"windows\": [\n    \"history\",\n    \"recent\"\n   ]\n  },\n  {\n   \"id\": \"N4\",\n   \"name\": \"Public holidays in Italy\",\n   \"priority\": \"should\",\n   \"min_grain\": \"daily\",\n   \"windows\": [\n    \"history\",\n    \"recent\"\n   ]\n  },\n  {\n   \"id\": \"N5\",\n   \"name\": \"Shop opening days and local events\",\n   \"priority\": \"should\",\n   \"min_grain\": \"daily\",\n   \"windows\": [\n    \"history\",\n    \"recent\"\n   ]\n  }\n ]\n}\n</use_case_spec>\n\n<candidate>\n{\n \"source_id\": \"internal.store.calendar\",\n \"kind\": \"internal\",\n \"title\": \"Shop calendar (opening days, closures, local events)\",\n \"location\": \"azure://valdena-gelato/store/calendar\",\n \"need_ids\": [\n  \"N5\"\n ],\n \"target_windows\": [\n  \"history\",\n  \"recent\"\n ],\n \"why_relevant\": \"The only internal source on opening days and local events. It has calendar_date, is_open and event_name, daily grain, coverage from 2022-01-01, weekly refresh (last refreshed 2026-10-10), and no PII. Owner is Store Operations.\",\n \"found_via\": \"search_internal_catalog('shop opening days calendar'); get_catalog_entry('store.calendar')\",\n \"suspected_issues\": [\n  \"No wiki page mentions this table (backlinks are empty), so how is_open and event_name are defined and filled in is undocumented.\",\n  \"The catalog says about 1,500 rows. Daily coverage from 2022-01-01 to 2026-10 would be about 1,740 days, so dates may be missing. This is an inference from row_count_approx and needs checking.\",\n  \"It is unknown whether is_open was filled in for the till-replacement gap (2024-02-05 to 2024-03-10).\",\n  \"Events may only be recorded for some days, and event names may be free text. The location relative to the shop is not in the schema.\",\n  \"Event effects are confounded with weather and holidays.\"\n ],\n \"canonical_ref\": null\n}\n</candidate>\n\nProfile this one source and call submit_catalog_record."
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "type": "text",
+     "text": "Starting the profile of internal.store.calendar. I'll open the catalog entry first, then search the wiki for any related pages, since the candidate says there are no backlinks."
+    },
+    {
+     "type": "tool_use",
+     "id": "toolu_4dd5c2e3f00f4d5281115df8",
+     "name": "get_catalog_entry",
+     "input": {
+      "entry_id": "internal.store.calendar"
+     }
+    },
+    {
+     "type": "tool_use",
+     "id": "toolu_3bfcdaf5df304fd48f90c4aa",
+     "name": "search_internal_catalog",
+     "input": {
+      "query": "store calendar opening days closures local events is_open event_name",
+      "top_k": 8
+     }
+    }
+   ]
+  },
+  {
+   "role": "user",
+   "content": [
+    {
+     "type": "tool_result",
+     "tool_use_id": "toolu_4dd5c2e3f00f4d5281115df8",
+     "content": "{\"source_id\": \"internal.store.calendar\", \"entry\": {\"id\": \"store.calendar\", \"display_name\": \"Shop calendar\", \"description\": \"Opening days, closures and local events for the shop.\", \"domain\": \"Operations\", \"owner\": \"Store Operations\", \"steward\": \"Elena Russo\", \"status\": \"active\", \"classification\": \"internal\", \"contains_pii\": false, \"grain\": \"daily\", \"temporal_coverage\": {\"start\": \"2022-01-01\", \"end\": null}, \"refresh_cadence\": \"weekly\", \"last_refreshed\": \"2026-10-10\", \"location\": \"azure://valdena-gelato/store/calendar\", \"access\": {\"method\": \"warehouse_sql\", \"request_process\": \"Open to analytics roles\"}, \"row_count_approx\": 1500, \"columns\": [{\"name\": \"calendar_date\", \"type\": \"date\", \"description\": \"Day\", \"pii\": false}, {\"name\": \"is_open\", \"type\": \"boolean\", \"description\": \"Whether the shop was open\", \"pii\": false}, {\"name\": \"event_name\", \"type\": \"string\", \"description\": \"Local event that day, if any\", \"pii\": false}]}, \"wiki_backlinks\": [], \"catalog_exported_at\": \"2026-10-14T06:00:00Z\"}"
+    },
+    {
+     "type": "tool_result",
+     "tool_use_id": "toolu_3bfcdaf5df304fd48f90c4aa",
+     "content": "{\"query\": \"store calendar opening days closures local events is_open event_name\", \"hits\": [{\"type\": \"catalog_entry\", \"id\": \"store.calendar\", \"source_id\": \"internal.store.calendar\", \"title\": \"Shop calendar\", \"score\": 17.72, \"snippet\": \"store calendar Shop calendar Opening days, closures and local events for the shop. Operations calendar_date Day is_open Whether the shop was open event_name Local event that day, if any…\"}, {\"type\": \"wiki_page\", \"id\": \"till_migration_2024\", \"source_id\": null, \"title\": \"Till system replacement (2024)\", \"score\": 1.2, \"snippet\": \"…-05 and 2024-03-10. - No sales were recorded in that period. Treat those days as missing, not as zero sales. - `sales.daily_by_product` has no rows for those days.…\"}, {\"type\": \"catalog_entry\", \"id\": \"sales.products\", \"source_id\": \"internal.sales.products\", \"title\": \"Product list\", \"score\": 0.96, \"snippet\": \"sales products Product list Current product codes, names and categories. Retail product_code Current product code product_name Product name category Product category…\"}, {\"type\": \"wiki_page\", \"id\": \"product_codes_2024\", \"source_id\": null, \"title\": \"Product code change (2024)\", \"score\": 0.68, \"snippet\": \"…he old and new codes. - Old and new codes can only be matched by product name, and some names are not unique. - `sales.products` lists only the current codes.…\"}], \"note\": null}"
+    }
+   ]
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "type": "text",
+     "text": "The catalog entry has no wiki backlinks. The search surfaced `till_migration_2024`, which covers the till-replacement gap, so I'm reading it to check whether it says anything about is_open in that period."
+    },
+    {
+     "type": "tool_use",
+     "id": "toolu_99b03afd2e53473784f6008c",
+     "name": "read_wiki_page",
+     "input": {
+      "page_id": "till_migration_2024"
+     }
+    }
+   ]
+  },
+  {
+   "role": "user",
+   "content": [
+    {
+     "type": "tool_result",
+     "tool_use_id": "toolu_99b03afd2e53473784f6008c",
+     "content": "{\"page_id\": \"till_migration_2024\", \"title\": \"Till system replacement (2024)\", \"owner\": \"Retail Operations\", \"last_edited\": \"2024-03-12\", \"body\": \"# Till system replacement (2024)\\n- The till system was replaced between 2024-02-05 and 2024-03-10.\\n- No sales were recorded in that period. Treat those days as missing, not as zero sales.\\n- `sales.daily_by_product` has no rows for those days.\"}"
+    }
+   ]
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "type": "text",
+     "text": "I have what I need for this internal source. The catalog entry has no wiki backlinks, and the only related wiki page found (till_migration_2024) says nothing about this table's is_open or event_name fields. I'm submitting the record and listing what is undocumented as unknowns."
+    },
+    {
+     "type": "tool_use",
+     "id": "toolu_ac2e1f9ba18e4e6cb7a2a07f",
+     "name": "submit_catalog_record",
+     "input": {
+      "source_id": "internal.store.calendar",
+      "kind": "internal",
+      "title": "Shop calendar (opening days, closures, local events)",
+      "location": "azure://valdena-gelato/store/calendar",
+      "status": "active",
+      "summary": "Internal Valdena Gelato shop calendar table at daily grain, with one row per calendar_date holding an is_open flag and an optional free-text event_name for local events. The catalog states coverage from 2022-01-01 with no end date, weekly refresh (last refreshed 2026-10-10) and about 1,500 rows. It would cover both use-case windows (2023-06-01 to 2025-05-31 and 2025-06-01 to 2026-03-31) for need N5 if the rows are complete. How the fields are defined and filled in is not documented anywhere.",
+      "schema": {
+       "documented": "structured",
+       "fields": [
+        {
+         "name": "calendar_date",
+         "type": "date",
+         "unit": null,
+         "description": "Day",
+         "pii": false
+        },
+        {
+         "name": "is_open",
+         "type": "boolean",
+         "unit": null,
+         "description": "Whether the shop was open",
+         "pii": false
+        },
+        {
+         "name": "event_name",
+         "type": "string",
+         "unit": null,
+         "description": "Local event that day, if any",
+         "pii": false
+        }
+       ],
+       "field_count": 3,
+       "notes": "Names and types come from the catalog only. There are no wiki backlinks, so the definitions of is_open (e.g. planned vs actual opening, treatment of closures and the 2024 till gap) and of event_name (free text vs controlled list, how it is filled in, event location or size) are not documented. The schema has no event location, event type or closure reason."
+      },
+      "temporal": {
+       "start": "2022-01-01",
+       "end": null,
+       "open_ended": true,
+       "grain": "daily",
+       "refresh_cadence": "weekly",
+       "metadata_last_updated": "2026-10-10 (last_refreshed); catalog exported 2026-10-14T06:00:00Z"
+      },
+      "spatial": {
+       "coverage": [
+        "IT"
+       ],
+       "code_system": null,
+       "notes": "Table for a single shop in northern Italy (per the use-case spec). The schema has no geographic column, and the location of events relative to the shop is not recorded."
+      },
+      "ownership": {
+       "owner": "Store Operations",
+       "steward": "Elena Russo",
+       "publisher": null
+      },
+      "licence": {
+       "name": "internal",
+       "url": null,
+       "commercial_use": "not_applicable",
+       "mixed_sources": null,
+       "attribution_text": null,
+       "agreement_status": null,
+       "evidence": "Internal catalog entry store.calendar: classification = internal. No separate licence field."
+      },
+      "access": {
+       "method": "warehouse_sql",
+       "auth_required": true,
+       "request_process": "Open to analytics roles",
+       "reachable": true,
+       "approx_size_bytes": null,
+       "classification": "internal"
+      },
+      "declared_metadata": {
+       "contains_pii": false,
+       "classification": "internal",
+       "domain": "Operations",
+       "grain": "daily",
+       "temporal_coverage": {
+        "start": "2022-01-01",
+        "end": null
+       },
+       "refresh_cadence": "weekly",
+       "last_refreshed": "2026-10-10",
+       "row_count_approx": 1500,
+       "status": "active",
+       "wiki_backlinks": []
+      },
+      "documentation_excerpts": [
+       "Catalog description: \"Opening days, closures and local events for the shop.\"",
+       "Catalog column is_open: \"Whether the shop was open\"",
+       "Catalog column event_name: \"Local event that day, if any\"",
+       "Wiki till_migration_2024 (Retail Operations, last_edited 2024-03-12): \"The till system was replaced between 2024-02-05 and 2024-03-10. No sales were recorded in that period. Treat those days as missing, not as zero sales.\" This page does not mention store.calendar."
+      ],
+      "quality_notes": [
+       "Row-count gap (inference, not verified): the catalog says about 1,500 rows, but daily coverage from 2022-01-01 to the last refresh on 2026-10-10 would be about 1,744 days. Up to roughly 240 days may be missing, or rows may exist only for some days. The table was not queried, so completeness for the two use-case windows (about 731 + 304 days) is unconfirmed.",
+       "No wiki page links to this table (wiki_backlinks is empty), and the wiki search found no page documenting it. There is no documented definition of is_open or event_name, no data-quality statement and no stated fill-in process.",
+       "The till-replacement wiki page (2024-02-05 to 2024-03-10) says sales are missing for those days (missing, not zero). It says nothing about the shop calendar. Whether is_open is filled for those days, and whether it is true or false, is unknown. A shop that was open with no recorded sales must not be read as closed.",
+       "The catalog says the data is current with weekly refresh, but the catalog export is dated 2026-10-14 and last_refreshed is 2026-10-10. The use-case window 'recent' ends 2026-03-31, so it falls inside the stated coverage, but this was not checked at row level.",
+       "event_name is probably sparse and free text (inferred from the description 'if any'). It would need normalising before use as a feature, and a null most likely means 'no event' rather than 'unknown'. This is not documented.",
+       "Any event effect on sales will be confounded with weather and public holidays, which are separate needs (N3, N4).",
+       "No sample could be read: the table is in the warehouse and the available tools cover catalog and wiki metadata only. All schema and freshness statements come from catalog metadata."
+      ],
+      "provenance": [
+       {
+        "claim": "Schema (calendar_date, is_open, event_name), types, pii flags, description, grain, owner, steward, status, classification, refresh cadence, last_refreshed, row_count_approx, location and access method",
+        "evidence": "get_catalog_entry('internal.store.calendar')"
+       },
+       {
+        "claim": "No wiki backlinks for this entry, so the fields are undocumented",
+        "evidence": "get_catalog_entry('internal.store.calendar') -> wiki_backlinks: []"
+       },
+       {
+        "claim": "Search of catalog and wiki found no wiki page about the shop calendar; the only related hit is the till migration page",
+        "evidence": "search_internal_catalog('store calendar opening days closures local events is_open event_name', top_k=8)"
+       },
+       {
+        "claim": "Till system was replaced 2024-02-05 to 2024-03-10 and sales are missing, not zero, for those days; the page says nothing about store.calendar",
+        "evidence": "read_wiki_page('till_migration_2024'), owner Retail Operations, last_edited 2024-03-12"
+       },
+       {
+        "claim": "Licence is internal and commercial_use is not_applicable",
+        "evidence": "get_catalog_entry('internal.store.calendar') -> classification: internal"
+       },
+       {
+        "claim": "Expected daily row count of about 1,744 days (2022-01-01 to 2026-10-10) vs catalog row_count_approx 1,500",
+        "evidence": "Calculated from catalog temporal_coverage.start, last_refreshed and row_count_approx"
+       }
+      ],
+      "unknowns": [
+       "Definition of is_open (planned vs actual opening, treatment of closures, holidays and weather closures).",
+       "Whether is_open is populated for 2024-02-05 to 2024-03-10 (till gap) and what value it holds.",
+       "Whether the table has a row for every date in both use-case windows (about 1,500 rows stated vs about 1,744 days implied).",
+       "How event_name is entered and by whom, whether it is a controlled list or free text, whether it covers all events, and where events are relative to the shop.",
+       "Actual latest calendar_date in the table (catalog gives temporal_coverage.end = null and last_refreshed 2026-10-10).",
+       "Exact access and approval route (the catalog states only 'Open to analytics roles').",
+       "Table size in bytes.",
+       "Data quality checks, lineage and the source system the table is built from."
+      ],
+      "canonical_ref": null,
+      "sample_findings": []
+     }
+    }
+   ]
+  },
+  {
+   "role": "user",
+   "content": [
+    {
+     "type": "tool_result",
+     "tool_use_id": "toolu_ac2e1f9ba18e4e6cb7a2a07f",
+     "content": "accepted"
+    }
+   ]
+  }
+ ]
+}

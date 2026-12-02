@@ -1,0 +1,141 @@
+{
+  "source_id": "internal.store.calendar",
+  "kind": "internal",
+  "title": "Shop calendar (opening days, closures, local events)",
+  "location": "azure://valdena-gelato/store/calendar",
+  "status": "active",
+  "summary": "Internal Valdena Gelato shop calendar table at daily grain, with one row per calendar_date holding an is_open flag and an optional free-text event_name for local events. The catalog states coverage from 2022-01-01 with no end date, weekly refresh (last refreshed 2026-10-10) and about 1,500 rows. It would cover both use-case windows (2023-06-01 to 2025-05-31 and 2025-06-01 to 2026-03-31) for need N5 if the rows are complete. How the fields are defined and filled in is not documented anywhere.",
+  "schema": {
+    "documented": "structured",
+    "fields": [
+      {
+        "name": "calendar_date",
+        "type": "date",
+        "unit": null,
+        "description": "Day",
+        "pii": false
+      },
+      {
+        "name": "is_open",
+        "type": "boolean",
+        "unit": null,
+        "description": "Whether the shop was open",
+        "pii": false
+      },
+      {
+        "name": "event_name",
+        "type": "string",
+        "unit": null,
+        "description": "Local event that day, if any",
+        "pii": false
+      }
+    ],
+    "field_count": 3,
+    "notes": "Names and types come from the catalog only. There are no wiki backlinks, so the definitions of is_open (e.g. planned vs actual opening, treatment of closures and the 2024 till gap) and of event_name (free text vs controlled list, how it is filled in, event location or size) are not documented. The schema has no event location, event type or closure reason."
+  },
+  "temporal": {
+    "start": "2022-01-01",
+    "end": null,
+    "open_ended": true,
+    "grain": "daily",
+    "refresh_cadence": "weekly",
+    "metadata_last_updated": "2026-10-10 (last_refreshed); catalog exported 2026-10-14T06:00:00Z"
+  },
+  "spatial": {
+    "coverage": [
+      "IT"
+    ],
+    "code_system": null,
+    "notes": "Table for a single shop in northern Italy (per the use-case spec). The schema has no geographic column, and the location of events relative to the shop is not recorded."
+  },
+  "ownership": {
+    "owner": "Store Operations",
+    "steward": "Elena Russo",
+    "publisher": null
+  },
+  "licence": {
+    "name": "internal",
+    "url": null,
+    "commercial_use": "not_applicable",
+    "mixed_sources": null,
+    "attribution_text": null,
+    "agreement_status": null,
+    "evidence": "Internal catalog entry store.calendar: classification = internal. No separate licence field."
+  },
+  "access": {
+    "method": "warehouse_sql",
+    "auth_required": true,
+    "request_process": "Open to analytics roles",
+    "reachable": true,
+    "approx_size_bytes": null,
+    "classification": "internal"
+  },
+  "declared_metadata": {
+    "contains_pii": false,
+    "classification": "internal",
+    "domain": "Operations",
+    "grain": "daily",
+    "temporal_coverage": {
+      "start": "2022-01-01",
+      "end": null
+    },
+    "refresh_cadence": "weekly",
+    "last_refreshed": "2026-10-10",
+    "row_count_approx": 1500,
+    "status": "active",
+    "wiki_backlinks": []
+  },
+  "documentation_excerpts": [
+    "Catalog description: \"Opening days, closures and local events for the shop.\"",
+    "Catalog column is_open: \"Whether the shop was open\"",
+    "Catalog column event_name: \"Local event that day, if any\"",
+    "Wiki till_migration_2024 (Retail Operations, last_edited 2024-03-12): \"The till system was replaced between 2024-02-05 and 2024-03-10. No sales were recorded in that period. Treat those days as missing, not as zero sales.\" This page does not mention store.calendar."
+  ],
+  "quality_notes": [
+    "Row-count gap (inference, not verified): the catalog says about 1,500 rows, but daily coverage from 2022-01-01 to the last refresh on 2026-10-10 would be about 1,744 days. Up to roughly 240 days may be missing, or rows may exist only for some days. The table was not queried, so completeness for the two use-case windows (about 731 + 304 days) is unconfirmed.",
+    "No wiki page links to this table (wiki_backlinks is empty), and the wiki search found no page documenting it. There is no documented definition of is_open or event_name, no data-quality statement and no stated fill-in process.",
+    "The till-replacement wiki page (2024-02-05 to 2024-03-10) says sales are missing for those days (missing, not zero). It says nothing about the shop calendar. Whether is_open is filled for those days, and whether it is true or false, is unknown. A shop that was open with no recorded sales must not be read as closed.",
+    "The catalog says the data is current with weekly refresh, but the catalog export is dated 2026-10-14 and last_refreshed is 2026-10-10. The use-case window 'recent' ends 2026-03-31, so it falls inside the stated coverage, but this was not checked at row level.",
+    "event_name is probably sparse and free text (inferred from the description 'if any'). It would need normalising before use as a feature, and a null most likely means 'no event' rather than 'unknown'. This is not documented.",
+    "Any event effect on sales will be confounded with weather and public holidays, which are separate needs (N3, N4).",
+    "No sample could be read: the table is in the warehouse and the available tools cover catalog and wiki metadata only. All schema and freshness statements come from catalog metadata."
+  ],
+  "provenance": [
+    {
+      "claim": "Schema (calendar_date, is_open, event_name), types, pii flags, description, grain, owner, steward, status, classification, refresh cadence, last_refreshed, row_count_approx, location and access method",
+      "evidence": "get_catalog_entry('internal.store.calendar')"
+    },
+    {
+      "claim": "No wiki backlinks for this entry, so the fields are undocumented",
+      "evidence": "get_catalog_entry('internal.store.calendar') -> wiki_backlinks: []"
+    },
+    {
+      "claim": "Search of catalog and wiki found no wiki page about the shop calendar; the only related hit is the till migration page",
+      "evidence": "search_internal_catalog('store calendar opening days closures local events is_open event_name', top_k=8)"
+    },
+    {
+      "claim": "Till system was replaced 2024-02-05 to 2024-03-10 and sales are missing, not zero, for those days; the page says nothing about store.calendar",
+      "evidence": "read_wiki_page('till_migration_2024'), owner Retail Operations, last_edited 2024-03-12"
+    },
+    {
+      "claim": "Licence is internal and commercial_use is not_applicable",
+      "evidence": "get_catalog_entry('internal.store.calendar') -> classification: internal"
+    },
+    {
+      "claim": "Expected daily row count of about 1,744 days (2022-01-01 to 2026-10-10) vs catalog row_count_approx 1,500",
+      "evidence": "Calculated from catalog temporal_coverage.start, last_refreshed and row_count_approx"
+    }
+  ],
+  "unknowns": [
+    "Definition of is_open (planned vs actual opening, treatment of closures, holidays and weather closures).",
+    "Whether is_open is populated for 2024-02-05 to 2024-03-10 (till gap) and what value it holds.",
+    "Whether the table has a row for every date in both use-case windows (about 1,500 rows stated vs about 1,744 days implied).",
+    "How event_name is entered and by whom, whether it is a controlled list or free text, whether it covers all events, and where events are relative to the shop.",
+    "Actual latest calendar_date in the table (catalog gives temporal_coverage.end = null and last_refreshed 2026-10-10).",
+    "Exact access and approval route (the catalog states only 'Open to analytics roles').",
+    "Table size in bytes.",
+    "Data quality checks, lineage and the source system the table is built from."
+  ],
+  "canonical_ref": null,
+  "sample_findings": []
+}

@@ -1,0 +1,208 @@
+{
+ "agent": "profiler__internal.sales.products",
+ "system": "# Operating rules (all discovery agents)\n\nYou are one agent in a data-discovery system. The goal is to locate, catalog and assess the feasibility of data sources for a business problem **before any pipeline is built**.\n\n- **Metadata first, then a small sample, never the whole dataset.** Work from catalog entries, wiki pages, API metadata, landing pages, descriptors and terms pages. You may read a capped sample of a data file with `sample_data_file` to check structure and quality, but never try to download a whole dataset. Do not copy personal data (names, emails, addresses, ids) into your output.\n- **Provenance.** Every claim you make about a source must be traceable to a tool call (tool name and argument), a URL, a catalog field or a wiki page id.\n- **Unknown stays unknown.** If no source states a licence, owner, refresh cadence, consent or coverage date, record null or \"unknown\" and say so. Never infer one from what is typical.\n- **Guardrails are findings.** A refused host (DOMAIN_NOT_ALLOWLISTED), a timeout, a 401/403, an expired agreement or a restricted table is evidence to record. Do not look for another route to the same data.\n- **Documentation beats catalog metadata when it is more specific or more recent.** When they disagree, record both, with dates.\n- **Be economical.** Use the fewest tool calls that answer the question, and run independent calls in parallel. Stop when you have enough evidence, and finish by calling your submit tool.\n\n\n# Role: Profiler\n\nYou profile **one** candidate source and return a **catalog record**: an auto-generated summary of schema, freshness, ownership, licence, access and documented quality issues, with provenance for every claim.\n\nWhat to gather, by kind:\n- **internal**: `get_catalog_entry` (all fields), then every wiki backlink and related doc with `read_wiki_page`. Record catalog vs wiki disagreements in `quality_notes`, quoting both sides with dates. Internal sources have `licence.name = \"internal\"` and `commercial_use = \"not_applicable\"`.\n- **public_api**: `list_external_register` for the endpoint, then one or two small `call_public_api` probes to check that it responds and which period it covers (probe both ends of the needed windows if coverage is in doubt). Read the provider's terms with `probe_url` on `terms_url` and record the licence and its exact source.\n- **vendor_feed**: read the register entry. Do not try to call it. Record the agreement status and detail in `licence.agreement_status`, and set `access.reachable` to false when credentials are revoked or not issued.\n- **dataset_link** (any URL a human supplied; the link can point anywhere):\n  1. `inspect_dataset_link` on the link. It tells you the link type and gives metadata, licence evidence, files and next steps.\n  2. By link type:\n     - `uci_dataset_page`: read `metadata` (declared flags, notes, variables). If `data_url` exists, `sample_data_file` on it. Otherwise the data is only in an archive: describe the schema from the metadata and say the sample was not possible.\n     - `landing_page` (portals such as Kaggle, Zenodo, data.gov, CKAN or Hugging Face): read `jsonld_datasets` first (licence, dates, coverage, distribution), then `meta_description` and `text_start`. Pick the most specific data file from the distribution or `data_links` and `sample_data_file` it, if its host is allowlisted. If downloads need a login or subscription, set `access.auth_required = true`.\n     - `frictionless_datapackage`: `summarize_datapackage` with a `field_filter` for the use case's geography (e.g. the country code prefix the use case needs). Never sample the large CSVs it lists.\n     - `json_stat`: read the summary (dimensions, time, geo codes, warnings).\n     - `data_file`: the sample profile is already in the result. Find documentation for the file (repository README, parent page) if you can, using `probe_url`.\n     - `json_api`: use the shape and dates found. One more call at most.\n     - `login_wall` / `unreachable` / a refused host: record `access.reachable = false` (or `auth_required = true` for a login wall), say which host or credential would be needed, and stop.\n  3. Licence: use the licence from `inspect_dataset_link` and say where it was found (`found_in`). If none was found, look once on the provider's terms page with `probe_url`. Otherwise record null. Never assume a portal's usual licence.\n  4. Copy `canonical_ref` from `inspect_dataset_link` into the record.\n  5. Put what the **sample** showed in `sample_findings`, naming the column: sentinel values, negative quantities, zero shares, odd value sets (country spellings), date formats, personal-looking columns. A sample's date range is the range of the first rows only: take `temporal.start/end` from the documentation, not from the sample, unless the sample is the whole file.\n  6. Decide what the data **is**: entity, grain, period, geography, population. The Risk Assessor judges fit from this.\n\nField rules:\n- `temporal.start` / `temporal.end` are ISO dates (YYYY-MM-DD) of the **data period**. Use `end = null` only for sources that are still updating. `grain` is one of the schema's values.\n- `access.approx_size_bytes`: the largest file or table size you found stated (descriptor bytes, content-length, row counts x width if stated), else null.\n- `access.reachable = false` if the link itself (or its metadata) could not be reached, the host was refused, or the store cannot be restored. A data file that timed out or is an archive that cannot be sampled does NOT make the source unreachable when its metadata was read; note it in `quality_notes`.\n- `licence.mixed_sources = true` when different fields or files come from upstream providers with different terms.\n- `spatial.code_system`: how places are identified (ISO2, ISO3, free-text country names, Eurostat codes, ...). This decides whether joins will work.\n- `schema.documented`: \"structured\" when fields come with names and types, \"free_text_only\" when they are only described in prose, \"none\" otherwise.\n- At least three `provenance` entries. Put everything you could not establish in `unknowns`.\n",
+ "messages": [
+  {
+   "role": "user",
+   "content": "<use_case_spec>\n{\n \"id\": \"UC2\",\n \"title\": \"Ice-cream sales: do hot days and public holidays raise our sales?\",\n \"client\": \"Valdena Gelato Shop (fictional, northern Italy)\",\n \"as_of\": \"2026-10-15\",\n \"geography\": {\n  \"primary\": [\n   \"IT\"\n  ],\n  \"secondary\": []\n },\n \"windows\": [\n  {\n   \"id\": \"history\",\n   \"start\": \"2023-06-01\",\n   \"end\": \"2025-05-31\",\n   \"purpose\": \"Two summers of daily sales, to see how weather and holidays affect them.\"\n  },\n  {\n   \"id\": \"recent\",\n   \"start\": \"2025-06-01\",\n   \"end\": \"2026-03-31\",\n   \"purpose\": \"The most recent months, to check that the pattern still holds.\"\n  }\n ],\n \"needs\": [\n  {\n   \"id\": \"N1\",\n   \"name\": \"Daily ice-cream sales by product\",\n   \"priority\": \"must\",\n   \"min_grain\": \"daily\",\n   \"windows\": [\n    \"history\",\n    \"recent\"\n   ]\n  },\n  {\n   \"id\": \"N2\",\n   \"name\": \"Mapping of product codes before and after the 2024 code change\",\n   \"priority\": \"must\",\n   \"min_grain\": \"static\",\n   \"windows\": [\n    \"history\"\n   ]\n  },\n  {\n   \"id\": \"N3\",\n   \"name\": \"Daily maximum temperature\",\n   \"priority\": \"must\",\n   \"min_grain\": \"daily\",\n   \"windows\": [\n    \"history\",\n    \"recent\"\n   ]\n  },\n  {\n   \"id\": \"N4\",\n   \"name\": \"Public holidays in Italy\",\n   \"priority\": \"should\",\n   \"min_grain\": \"daily\",\n   \"windows\": [\n    \"history\",\n    \"recent\"\n   ]\n  },\n  {\n   \"id\": \"N5\",\n   \"name\": \"Shop opening days and local events\",\n   \"priority\": \"should\",\n   \"min_grain\": \"daily\",\n   \"windows\": [\n    \"history\",\n    \"recent\"\n   ]\n  }\n ]\n}\n</use_case_spec>\n\n<candidate>\n{\n \"source_id\": \"internal.sales.products\",\n \"kind\": \"internal\",\n \"title\": \"Product list (current codes only)\",\n \"location\": \"azure://valdena-gelato/sales/products\",\n \"need_ids\": [\n  \"N2\"\n ],\n \"target_windows\": [\n  \"history\"\n ],\n \"why_relevant\": \"The only product master. It has product_code, product_name and category for about 64 rows, with no PII. Product names are the only route to match old codes to new ones, per the wiki. It is the closest internal source to the N2 mapping, but it is not a mapping.\",\n \"found_via\": \"search_internal_catalog('product code mapping old new 2024'); get_catalog_entry('sales.products'); wiki backlink product_codes_2024\",\n \"suspected_issues\": [\n  \"Wiki product_codes_2024: this table lists only current codes. It has no old L-suffix codes, no old-to-new link and no effective date.\",\n  \"Wiki product_codes_2024: no mapping table exists, and matching by product name is ambiguous because some names are not unique.\",\n  \"The catalog says last_refreshed 2025-03-31, and it has no temporal coverage. It may not reflect products added or dropped since then.\",\n  \"Old codes may be missing from it entirely, so the history-window products cannot be checked against it.\"\n ],\n \"canonical_ref\": null\n}\n</candidate>\n\nProfile this one source and call submit_catalog_record."
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "type": "text",
+     "text": "Starting the profile of internal.sales.products: I'll open the catalog entry for its fields and wiki backlinks, and read the product_codes_2024 wiki page in parallel."
+    },
+    {
+     "type": "tool_use",
+     "id": "toolu_a91412e62ffa4fdbbde49f78",
+     "name": "get_catalog_entry",
+     "input": {
+      "entry_id": "internal.sales.products"
+     }
+    },
+    {
+     "type": "tool_use",
+     "id": "toolu_9c8a9cfd265a4f5bb8b5a542",
+     "name": "read_wiki_page",
+     "input": {
+      "page_id": "product_codes_2024"
+     }
+    }
+   ]
+  },
+  {
+   "role": "user",
+   "content": [
+    {
+     "type": "tool_result",
+     "tool_use_id": "toolu_a91412e62ffa4fdbbde49f78",
+     "content": "{\"source_id\": \"internal.sales.products\", \"entry\": {\"id\": \"sales.products\", \"display_name\": \"Product list\", \"description\": \"Current product codes, names and categories.\", \"domain\": \"Retail\", \"owner\": \"Retail Operations\", \"steward\": \"Marco Bianchi\", \"status\": \"active\", \"classification\": \"internal\", \"contains_pii\": false, \"grain\": \"static\", \"temporal_coverage\": {\"start\": null, \"end\": null}, \"refresh_cadence\": \"on change\", \"last_refreshed\": \"2025-03-31\", \"location\": \"azure://valdena-gelato/sales/products\", \"access\": {\"method\": \"warehouse_sql\", \"request_process\": \"Open to analytics roles\"}, \"row_count_approx\": 64, \"columns\": [{\"name\": \"product_code\", \"type\": \"string\", \"description\": \"Current product code\", \"pii\": false}, {\"name\": \"product_name\", \"type\": \"string\", \"description\": \"Product name\", \"pii\": false}, {\"name\": \"category\", \"type\": \"string\", \"description\": \"Product category\", \"pii\": false}]}, \"wiki_backlinks\": [\"product_codes_2024\"], \"catalog_exported_at\": \"2026-10-14T06:00:00Z\"}"
+    },
+    {
+     "type": "tool_result",
+     "tool_use_id": "toolu_9c8a9cfd265a4f5bb8b5a542",
+     "content": "{\"page_id\": \"product_codes_2024\", \"title\": \"Product code change (2024)\", \"owner\": \"Retail Operations\", \"last_edited\": \"2024-04-02\", \"body\": \"# Product code change (2024)\\n- From 2024-04-01, product codes changed. Codes ending in \\\"L\\\" were replaced by new codes.\\n- No mapping table exists between the old and new codes.\\n- Old and new codes can only be matched by product name, and some names are not unique.\\n- `sales.products` lists only the current codes.\"}"
+    }
+   ]
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "type": "text",
+     "text": "I have the catalog entry and its only wiki backlink (product_codes_2024), so I'm submitting the record now."
+    },
+    {
+     "type": "tool_use",
+     "id": "toolu_e5905734087143bdb7fedb0d",
+     "name": "submit_catalog_record",
+     "input": {
+      "source_id": "internal.sales.products",
+      "kind": "internal",
+      "title": "Product list (current codes only)",
+      "location": "azure://valdena-gelato/sales/products",
+      "status": "active",
+      "summary": "Static product master for the Valdena Gelato shop with about 64 rows and three columns: product_code, product_name and category. The catalog says it holds current product codes only. The wiki confirms it has no old L-suffix codes, no old-to-new link and no effective date. It is therefore not the N2 code mapping. At best it is the target-side list that a name-based match could use. It has no temporal coverage and was last refreshed 2025-03-31.",
+      "schema": {
+       "documented": "structured",
+       "fields": [
+        {
+         "name": "product_code",
+         "type": "string",
+         "unit": null,
+         "description": "Current product code",
+         "pii": false
+        },
+        {
+         "name": "product_name",
+         "type": "string",
+         "unit": null,
+         "description": "Product name",
+         "pii": false
+        },
+        {
+         "name": "category",
+         "type": "string",
+         "unit": null,
+         "description": "Product category",
+         "pii": false
+        }
+       ],
+       "field_count": 3,
+       "notes": "Catalog columns only. No column for an old code, a replacement code or an effective date. The table was not queried, so uniqueness of product_name and the real set of codes are unchecked."
+      },
+      "temporal": {
+       "start": null,
+       "end": null,
+       "open_ended": null,
+       "grain": "static",
+       "refresh_cadence": "on change",
+       "metadata_last_updated": "2025-03-31"
+      },
+      "spatial": {
+       "coverage": [],
+       "code_system": null,
+       "notes": "No geography field or coverage is declared. The client is a shop in northern Italy, but the source states no spatial scope."
+      },
+      "ownership": {
+       "owner": "Retail Operations",
+       "steward": "Marco Bianchi",
+       "publisher": null
+      },
+      "licence": {
+       "name": "internal",
+       "url": null,
+       "commercial_use": "not_applicable",
+       "mixed_sources": false,
+       "attribution_text": null,
+       "agreement_status": null,
+       "evidence": "Internal source. The catalog entry sales.products has classification 'internal'. No separate licence text was found."
+      },
+      "access": {
+       "method": "warehouse_sql",
+       "auth_required": true,
+       "request_process": "Open to analytics roles",
+       "reachable": true,
+       "approx_size_bytes": null,
+       "classification": "internal"
+      },
+      "declared_metadata": {
+       "contains_pii": false,
+       "classification": "internal",
+       "grain": "static",
+       "temporal_coverage": {
+        "start": null,
+        "end": null
+       },
+       "refresh_cadence": "on change",
+       "last_refreshed": "2025-03-31",
+       "row_count_approx": 64,
+       "status": "active",
+       "domain": "Retail"
+      },
+      "documentation_excerpts": [
+       "Wiki product_codes_2024 (last_edited 2024-04-02): \"From 2024-04-01, product codes changed. Codes ending in \\\"L\\\" were replaced by new codes.\"",
+       "Wiki product_codes_2024: \"No mapping table exists between the old and new codes.\"",
+       "Wiki product_codes_2024: \"Old and new codes can only be matched by product name, and some names are not unique.\"",
+       "Wiki product_codes_2024: \"`sales.products` lists only the current codes.\"",
+       "Catalog sales.products description: \"Current product codes, names and categories.\""
+      ],
+      "quality_notes": [
+       "The catalog and wiki do not contradict each other, but the catalog never mentions the 2024 code change or the missing mapping. The wiki states both. The catalog description 'Current product codes' matches the wiki statement that only current codes are listed.",
+       "The wiki was last edited 2024-04-02 and the catalog last_refreshed is 2025-03-31, so the wiki is older than the last table refresh. The wiki's 'no mapping table exists' is unconfirmed for the period after 2024-04-02. No other wiki page or catalog entry was found in the backlinks list.",
+       "The table has no old-code column and no effective date, so it cannot map history-window (2023-06-01 to 2025-05-31) codes to current ones. Any mapping would need product-name matching, which the wiki says is ambiguous because some names are not unique.",
+       "Last refresh 2025-03-31 is before the end of the history window (2025-05-31) and before the whole recent window (2025-06-01 to 2026-03-31). Products added or dropped after that date may be missing. The catalog was exported 2026-10-14 and still shows the same last_refreshed date.",
+       "The table has no temporal coverage, so it cannot show which codes were live in a given period.",
+       "Fit for N2: partial at best. It supplies current codes, names and categories, but is not the old-to-new mapping."
+      ],
+      "provenance": [
+       {
+        "claim": "Schema, owner, steward, status, classification, PII flag, grain, refresh cadence, last_refreshed, location, access method and row count come from the catalog entry",
+        "evidence": "get_catalog_entry('internal.sales.products')"
+       },
+       {
+        "claim": "The table lists only current codes. No mapping exists. Matching by name is ambiguous. The code change took effect 2024-04-01",
+        "evidence": "read_wiki_page('product_codes_2024'), last_edited 2024-04-02"
+       },
+       {
+        "claim": "Only one wiki page links to this entry",
+        "evidence": "get_catalog_entry('internal.sales.products') field wiki_backlinks = ['product_codes_2024']"
+       },
+       {
+        "claim": "Catalog was exported 2026-10-14 and still shows last_refreshed 2025-03-31",
+        "evidence": "get_catalog_entry('internal.sales.products') field catalog_exported_at and entry.last_refreshed"
+       },
+       {
+        "claim": "Access is role-based and open to analytics roles",
+        "evidence": "get_catalog_entry('internal.sales.products') field access.request_process"
+       }
+      ],
+      "unknowns": [
+       "Whether any mapping of old to new codes exists elsewhere, for example in sales transactions, a spreadsheet or a wiki page not linked to this entry",
+       "Whether product_name is unique in the current table, and how many names are ambiguous",
+       "Whether the table changed after 2025-03-31, or whether it has been refreshed since despite the catalog date",
+       "Whether the table contains codes sold in the history window that are now discontinued",
+       "Effective dates of the current codes",
+       "Geographic scope of the product list",
+       "Exact data size in bytes",
+       "The table was not queried, only its catalog metadata and wiki page were read, so row-level quality is unverified"
+      ],
+      "canonical_ref": null,
+      "sample_findings": []
+     }
+    }
+   ]
+  },
+  {
+   "role": "user",
+   "content": [
+    {
+     "type": "tool_result",
+     "tool_use_id": "toolu_e5905734087143bdb7fedb0d",
+     "content": "accepted"
+    }
+   ]
+  }
+ ]
+}

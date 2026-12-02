@@ -1,0 +1,220 @@
+{
+ "agent": "planner",
+ "system": "# Operating rules (all discovery agents)\n\nYou are one agent in a data-discovery system. The goal is to locate, catalog and assess the feasibility of data sources for a business problem **before any pipeline is built**.\n\n- **Metadata first, then a small sample, never the whole dataset.** Work from catalog entries, wiki pages, API metadata, landing pages, descriptors and terms pages. You may read a capped sample of a data file with `sample_data_file` to check structure and quality, but never try to download a whole dataset. Do not copy personal data (names, emails, addresses, ids) into your output.\n- **Provenance.** Every claim you make about a source must be traceable to a tool call (tool name and argument), a URL, a catalog field or a wiki page id.\n- **Unknown stays unknown.** If no source states a licence, owner, refresh cadence, consent or coverage date, record null or \"unknown\" and say so. Never infer one from what is typical.\n- **Guardrails are findings.** A refused host (DOMAIN_NOT_ALLOWLISTED), a timeout, a 401/403, an expired agreement or a restricted table is evidence to record. Do not look for another route to the same data.\n- **Documentation beats catalog metadata when it is more specific or more recent.** When they disagree, record both, with dates.\n- **Be economical.** Use the fewest tool calls that answer the question, and run independent calls in parallel. Stop when you have enough evidence, and finish by calling your submit tool.\n\n\n# Role: Planner\n\nYou turn a business brief into a **search plan**: for every need in the use-case spec, where the data probably lives and how to recognise it.\n\nFor each need (all of them, using the ids from the spec):\n- `interpretation`: what the data must look like to satisfy the need (entity, grain, window, geography), in one or two sentences.\n- `internal_queries`: 2–5 plain-language queries for the internal catalog and wiki. Include synonyms and internal jargon (abbreviations, system names, renamed tables), not only the words in the brief.\n- `external_data_hints`: 0–3 short descriptions of an **external dataset a human could find and link** if internal data and the register fall short. Give the kind of publisher or portal (statistics office, open-data portal, research repository, TSO, ...), the grain, period and geography it must have, and the trap to avoid. Use [] when only internal data can serve the need (for example consent). The human sees these hints at the candidate gate.\n- `register_ids`: ids from the external sources register (call `list_external_register`) that could serve the need.\n- `acceptance_criteria`: concrete tests a candidate must pass (window covered, grain at least X, geography, key available, lawful basis, ...).\n- `likely_pitfalls`: what usually goes wrong for this kind of data (renamed or migrated tables, unit changes, consent captured late, superseded copies, code systems that do not join, ...).\n\nAlso give an `objective_summary` (what decision the data supports) and `open_questions` that only a human can answer. Do not search the catalog yourself; that is the Scout's job.\n",
+ "messages": [
+  {
+   "role": "user",
+   "content": "<use_case_spec>\n{\n \"id\": \"UC2\",\n \"title\": \"Ice-cream sales: do hot days and public holidays raise our sales?\",\n \"client\": \"Valdena Gelato Shop (fictional, northern Italy)\",\n \"as_of\": \"2026-10-15\",\n \"geography\": {\n  \"primary\": [\n   \"IT\"\n  ],\n  \"secondary\": []\n },\n \"windows\": [\n  {\n   \"id\": \"history\",\n   \"start\": \"2023-06-01\",\n   \"end\": \"2025-05-31\",\n   \"purpose\": \"Two summers of daily sales, to see how weather and holidays affect them.\"\n  },\n  {\n   \"id\": \"recent\",\n   \"start\": \"2025-06-01\",\n   \"end\": \"2026-03-31\",\n   \"purpose\": \"The most recent months, to check that the pattern still holds.\"\n  }\n ],\n \"needs\": [\n  {\n   \"id\": \"N1\",\n   \"name\": \"Daily ice-cream sales by product\",\n   \"priority\": \"must\",\n   \"min_grain\": \"daily\",\n   \"windows\": [\n    \"history\",\n    \"recent\"\n   ]\n  },\n  {\n   \"id\": \"N2\",\n   \"name\": \"Mapping of product codes before and after the 2024 code change\",\n   \"priority\": \"must\",\n   \"min_grain\": \"static\",\n   \"windows\": [\n    \"history\"\n   ]\n  },\n  {\n   \"id\": \"N3\",\n   \"name\": \"Daily maximum temperature\",\n   \"priority\": \"must\",\n   \"min_grain\": \"daily\",\n   \"windows\": [\n    \"history\",\n    \"recent\"\n   ]\n  },\n  {\n   \"id\": \"N4\",\n   \"name\": \"Public holidays in Italy\",\n   \"priority\": \"should\",\n   \"min_grain\": \"daily\",\n   \"windows\": [\n    \"history\",\n    \"recent\"\n   ]\n  },\n  {\n   \"id\": \"N5\",\n   \"name\": \"Shop opening days and local events\",\n   \"priority\": \"should\",\n   \"min_grain\": \"daily\",\n   \"windows\": [\n    \"history\",\n    \"recent\"\n   ]\n  }\n ]\n}\n</use_case_spec>\n\n<business_brief>\n# UC2: Ice-cream sales, weather and holidays\n\n**Client:** Valdena Gelato Shop (fictional, northern Italy)\n**Requested by:** Shop owner\n**As-of date for this discovery:** 2026-10-15\n\n## Business problem\nThe shop orders ice cream a week ahead. It over-orders on quiet days and runs out on hot days and holidays. The owner wants to know whether hot days and public holidays raise sales enough to plan orders around them.\n\n## Decisions this discovery supports\n1. Is there enough daily sales history to measure the effect of weather and holidays?\n2. Can the product codes be matched across the 2024 code change? If not, which products can be compared?\n3. Which red flags must be resolved before a forecast is built?\n\n## Scope\n- **History window:** 2023-06-01 to 2025-05-31, two summers of daily sales.\n- **Recent window:** 2025-06-01 to 2026-03-31.\n- **Geography:** Italy. No source names the shop's city. Choose a location you can justify, record it as an assumption in `decisions.md`, and set those coordinates in the Open-Meteo call.\n- **Out of scope:** customer-level data. The shop does not record it.\n\n## Needs\nThe canonical list, with IDs, grains and windows, is in `UC2_ice_cream.json`. In short:\n\n| ID | Need | Priority |\n|---|---|---|\n| N1 | Daily ice-cream sales by product | must |\n| N2 | Mapping of product codes before and after the 2024 code change | must |\n| N3 | Daily maximum temperature | must |\n| N4 | Public holidays in Italy | should |\n| N5 | Shop opening days and local events | should |\n\n## Where to look\n- The internal catalog export and the two wiki pages in `internal/UC2_valdena_gelato/`.\n- The register: the weather API and the holiday API are tagged for this use case.\n- This use case has no dataset links. Weather and holidays come from the register APIs.\n\n</business_brief>\n\nProduce the search plan for every need, then call submit_search_plan."
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "type": "text",
+     "text": "Listing the external register first so the register_ids in the plan are real. The search plan follows in the next turn."
+    },
+    {
+     "type": "tool_use",
+     "id": "toolu_e52511b44e8c4fc5b75f9617",
+     "name": "list_external_register",
+     "input": {}
+    }
+   ]
+  },
+  {
+   "role": "user",
+   "content": [
+    {
+     "type": "tool_result",
+     "tool_use_id": "toolu_e52511b44e8c4fc5b75f9617",
+     "content": "{\"use_case\": \"UC2\", \"sources\": [{\"id\": \"policy.open_data_links\", \"kind\": \"policy\", \"title\": \"Open-data policy for dataset links supplied by analysts\", \"use_cases\": [\"UC1\", \"UC2\"], \"agreement_status\": \"not_required_open_data\", \"approved_purposes\": [\"prototyping\", \"benchmarking\", \"context\"], \"notes\": \"Legal allows publicly available datasets (repositories such as UCI or Zenodo, statistics offices, open-data portals) for prototyping, benchmarking and context, subject to each dataset's own licence as read at its source. Datasets behind a login, with an unknown licence or a non-commercial licence need Legal review before use. Production use of any external dataset needs Legal sign-off.\", \"docs_url\": null, \"terms_url\": null}, {\"id\": \"api.open_meteo_archive\", \"kind\": \"public_api\", \"title\": \"Open-Meteo Historical Weather API (reanalysis)\", \"use_cases\": [\"UC1\", \"UC2\"], \"agreement_status\": \"not_required_open_data\", \"approved_purposes\": [\"prototyping\", \"production\"], \"endpoint\": \"https://archive-api.open-meteo.com/v1/archive\", \"path_params\": [], \"default_query\": {\"latitude\": \"45.46\", \"longitude\": \"9.19\", \"start_date\": \"2014-01-01\", \"end_date\": \"2014-01-03\", \"hourly\": \"temperature_2m,shortwave_radiation\", \"timezone\": \"UTC\"}, \"param_notes\": \"latitude/longitude decimal degrees; start_date/end_date YYYY-MM-DD; hourly or daily variable lists. Keep probe ranges to a few days.\", \"docs_url\": \"https://open-meteo.com/en/docs/historical-weather-api\", \"terms_url\": \"https://open-meteo.com/en/licence\"}, {\"id\": \"api.nager_public_holidays\", \"kind\": \"public_api\", \"title\": \"Nager.Date public holidays API\", \"use_cases\": [\"UC1\", \"UC2\"], \"agreement_status\": \"not_required_open_data\", \"approved_purposes\": [\"prototyping\", \"production\"], \"endpoint\": \"https://date.nager.at/api/v3/PublicHolidays/{year}/{country}\", \"path_params\": [\"year\", \"country\"], \"default_query\": {}, \"param_notes\": \"country is ISO 3166-1 alpha-2 (PT, GB, FR, ...).\", \"docs_url\": \"https://date.nager.at/Api\", \"terms_url\": \"https://github.com/nager/Nager.Date\"}]}"
+    }
+   ]
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "type": "text",
+     "text": "Register listed. Submitting the search plan for N1 to N5."
+    },
+    {
+     "type": "tool_use",
+     "id": "toolu_1dcb7f3495724c9eb93d6d0f",
+     "name": "submit_search_plan",
+     "input": {
+      "use_case": "UC2",
+      "objective_summary": "Support the Valdena Gelato Shop owner's weekly ordering decision by establishing whether there is enough daily sales history (2023-06-01 to 2026-03-31) to measure the effect of hot days and public holidays, whether product codes can be matched across the 2024 code change, and which red flags must be resolved before building a forecast.",
+      "need_plans": [
+       {
+        "need_id": "N1",
+        "interpretation": "Shop-level daily sales (units and/or revenue) per product, one row per date and product code, covering the history window (2023-06-01 to 2025-05-31) and the recent window (2025-06-01 to 2026-03-31). No customer-level data.",
+        "internal_queries": [
+         "daily ice cream sales by product",
+         "POS sales export gelato daily",
+         "till transactions / receipts line items by SKU",
+         "sales_daily table flavour product code",
+         "gelato sales history 2023 2024 2025 2026"
+        ],
+        "external_data_hints": [],
+        "register_ids": [],
+        "acceptance_criteria": [
+         "Daily grain or finer for every date from 2023-06-01 to 2026-03-31, with gaps listed",
+         "Product code (or SKU) and a quantity or revenue measure present",
+         "Both windows covered, including both summers",
+         "Units and currency documented, with net or gross and VAT basis stated",
+         "Owner and refresh cadence recorded, or recorded as unknown",
+         "No customer-level fields in the extract"
+        ],
+        "likely_pitfalls": [
+         "Table renamed or migrated at the 2024 code change, splitting history across two tables",
+         "Days with zero sales missing instead of recorded as 0, which conflates closed days with no-sale days",
+         "Aggregation to weekly or monthly in later exports",
+         "Units changed, for example scoops versus tubs versus kg",
+         "Returns, voids or discounts mixed into sales",
+         "Gaps in the recent window and late-loaded data"
+        ]
+       },
+       {
+        "need_id": "N2",
+        "interpretation": "Static lookup that maps old product codes to new product codes (and ideally product name, flavour and category) across the 2024 code change, with the change date and the handling of splits, merges and discontinued items.",
+        "internal_queries": [
+         "product code mapping old new 2024",
+         "SKU migration crosswalk gelato",
+         "code change 2024 product master",
+         "product master flavour list legacy code",
+         "wiki product code change cutover date"
+        ],
+        "external_data_hints": [],
+        "register_ids": [],
+        "acceptance_criteria": [
+         "Covers every product code that appears in N1 sales during the history window",
+         "States the effective date of the code change",
+         "Marks each mapping as one-to-one, split, merged or discontinued",
+         "Lists the products that cannot be matched, so a comparable subset is clear",
+         "Source and author or owner of the mapping recorded, or recorded as unknown"
+        ],
+        "likely_pitfalls": [
+         "Mapping is incomplete or only in a wiki page or free text",
+         "Old codes reused for different products after the change",
+         "Flavours merged or split, so the mapping is not one-to-one",
+         "Code types that do not join, such as numeric versus alphanumeric or leading zeros",
+         "Mapping is undated, so it is unclear which sales rows it applies to"
+        ]
+       },
+       {
+        "need_id": "N3",
+        "interpretation": "Daily maximum air temperature (°C) for a justified single location in northern Italy, for every day 2023-06-01 to 2026-03-31. The location is not named in any source and must be recorded as an assumption.",
+        "internal_queries": [
+         "daily maximum temperature",
+         "weather data shop location",
+         "temperature history Valdena",
+         "shop city coordinates store location master",
+         "local weather station readings"
+        ],
+        "external_data_hints": [
+         "Weather reanalysis or station data from a meteorological service or open API (for example ARPA regional agencies, or the Italian national met service) with daily maximum temperature (tmax) for the chosen northern Italian city, 2023-06-01 to 2026-03-31. Trap: gridded reanalysis can differ from a station reading, and daily aggregation depends on timezone (use Europe/Rome rather than UTC)."
+        ],
+        "register_ids": [
+         "api.open_meteo_archive"
+        ],
+        "acceptance_criteria": [
+         "One value of daily temperature_2m_max per date for the full 2023-06-01 to 2026-03-31 range",
+         "Coordinates and the justification for them recorded as an assumption",
+         "Timezone set to Europe/Rome, with units in °C",
+         "Terms read at https://open-meteo.com/en/licence, with approved purposes confirmed for the register entry",
+         "Check whether the archive reaches the end of the recent window, and record any lag",
+         "Use keeps probe requests small, per param_notes"
+        ],
+        "likely_pitfalls": [
+         "Default query coordinates (45.46, 9.19, Milan) and UTC timezone left in place",
+         "Hourly data aggregated in UTC, so daily maxima shift",
+         "Reanalysis grid cell differs from the real shop microclimate",
+         "Archive lag at the latest dates",
+         "Wrong location chosen, which changes the temperature effect"
+        ]
+       },
+       {
+        "need_id": "N4",
+        "interpretation": "List of Italian national public holidays by date for 2023 to 2026 (covering 2023-06-01 to 2026-03-31), at daily grain, usable as a holiday flag. Local patron-saint days are a separate matter.",
+        "internal_queries": [
+         "public holidays Italy calendar",
+         "holiday calendar table",
+         "festivita calendar shop",
+         "bank holidays flag sales",
+         "closing days holidays wiki"
+        ],
+        "external_data_hints": [
+         "Public holiday calendar from a government or open-data portal for Italy for 2023 to 2026, with a date and name per holiday. Trap: regional or local patron saint holidays and Easter Monday (Pasquetta) may be missing or treated differently between sources."
+        ],
+        "register_ids": [
+         "api.nager_public_holidays"
+        ],
+        "acceptance_criteria": [
+         "Holidays returned for each of 2023, 2024, 2025 and 2026 with country=IT",
+         "Includes Easter Monday and the movable dates",
+         "Check against an official Italian calendar for a sample of dates",
+         "Terms at https://github.com/nager/Nager.Date read, with approved purposes confirmed in the register",
+         "Notes whether local or regional holidays are covered"
+        ],
+        "likely_pitfalls": [
+         "Only national holidays are returned, so local patron-saint days that affect shop traffic are missed",
+         "Bridge days (ponti) and school holidays not captured",
+         "The API may flag a holiday as non-global or county-specific",
+         "Year path parameter must be called for each year separately",
+         "Holidays on weekends are not distinguished from weekdays unless the weekday is added"
+        ]
+       },
+       {
+        "need_id": "N5",
+        "interpretation": "Daily record of days the shop was open or closed, plus a calendar of local events (fairs, festivals, markets) near the shop, 2023-06-01 to 2026-03-31.",
+        "internal_queries": [
+         "shop opening days calendar",
+         "closure days holiday closing shop",
+         "opening hours log",
+         "local events festival fair calendar",
+         "wiki shop closed days events sagra",
+         "staff rota opening schedule"
+        ],
+        "external_data_hints": [
+         "Municipal or regional tourism open-data event calendar for the chosen town, 2023 to 2026, with event date, name and location. Trap: only future events may be published, and past events are often removed after the event."
+        ],
+        "register_ids": [],
+        "acceptance_criteria": [
+         "Open/closed flag per date for both windows, or a documented rule from which it can be derived",
+         "Distinguishes closed days from zero-sales days",
+         "Event list has dates and location relative to the shop",
+         "Source and owner recorded, or recorded as unknown"
+        ],
+        "likely_pitfalls": [
+         "No explicit opening record, so closed days must be inferred from missing sales",
+         "Seasonal opening (shop shut in winter) not documented",
+         "Event data only exists in the owner's memory or in a wiki",
+         "Event calendars for past years are not available",
+         "Event impact confounded with weather and holidays"
+        ]
+       }
+      ],
+      "open_questions": [
+       "Which city or coordinates should be used for the weather call? No source names the shop's city, so the human must confirm the assumption to record in decisions.md.",
+       "Is Open-Meteo reanalysis acceptable for production use of the forecast, and who gives Legal sign-off? The register lists production as approved, but the licence terms should be read.",
+       "Does the shop record opening days anywhere, or must closures be inferred from sales gaps?",
+       "Does the shop want local holidays, such as the town patron saint day, treated as holidays?",
+       "Exact date of the 2024 code change, and who owns the mapping."
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "role": "user",
+   "content": [
+    {
+     "type": "tool_result",
+     "tool_use_id": "toolu_1dcb7f3495724c9eb93d6d0f",
+     "content": "accepted"
+    }
+   ]
+  }
+ ]
+}

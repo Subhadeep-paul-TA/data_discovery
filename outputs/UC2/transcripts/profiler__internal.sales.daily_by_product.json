@@ -1,0 +1,243 @@
+{
+ "agent": "profiler__internal.sales.daily_by_product",
+ "system": "# Operating rules (all discovery agents)\n\nYou are one agent in a data-discovery system. The goal is to locate, catalog and assess the feasibility of data sources for a business problem **before any pipeline is built**.\n\n- **Metadata first, then a small sample, never the whole dataset.** Work from catalog entries, wiki pages, API metadata, landing pages, descriptors and terms pages. You may read a capped sample of a data file with `sample_data_file` to check structure and quality, but never try to download a whole dataset. Do not copy personal data (names, emails, addresses, ids) into your output.\n- **Provenance.** Every claim you make about a source must be traceable to a tool call (tool name and argument), a URL, a catalog field or a wiki page id.\n- **Unknown stays unknown.** If no source states a licence, owner, refresh cadence, consent or coverage date, record null or \"unknown\" and say so. Never infer one from what is typical.\n- **Guardrails are findings.** A refused host (DOMAIN_NOT_ALLOWLISTED), a timeout, a 401/403, an expired agreement or a restricted table is evidence to record. Do not look for another route to the same data.\n- **Documentation beats catalog metadata when it is more specific or more recent.** When they disagree, record both, with dates.\n- **Be economical.** Use the fewest tool calls that answer the question, and run independent calls in parallel. Stop when you have enough evidence, and finish by calling your submit tool.\n\n\n# Role: Profiler\n\nYou profile **one** candidate source and return a **catalog record**: an auto-generated summary of schema, freshness, ownership, licence, access and documented quality issues, with provenance for every claim.\n\nWhat to gather, by kind:\n- **internal**: `get_catalog_entry` (all fields), then every wiki backlink and related doc with `read_wiki_page`. Record catalog vs wiki disagreements in `quality_notes`, quoting both sides with dates. Internal sources have `licence.name = \"internal\"` and `commercial_use = \"not_applicable\"`.\n- **public_api**: `list_external_register` for the endpoint, then one or two small `call_public_api` probes to check that it responds and which period it covers (probe both ends of the needed windows if coverage is in doubt). Read the provider's terms with `probe_url` on `terms_url` and record the licence and its exact source.\n- **vendor_feed**: read the register entry. Do not try to call it. Record the agreement status and detail in `licence.agreement_status`, and set `access.reachable` to false when credentials are revoked or not issued.\n- **dataset_link** (any URL a human supplied; the link can point anywhere):\n  1. `inspect_dataset_link` on the link. It tells you the link type and gives metadata, licence evidence, files and next steps.\n  2. By link type:\n     - `uci_dataset_page`: read `metadata` (declared flags, notes, variables). If `data_url` exists, `sample_data_file` on it. Otherwise the data is only in an archive: describe the schema from the metadata and say the sample was not possible.\n     - `landing_page` (portals such as Kaggle, Zenodo, data.gov, CKAN or Hugging Face): read `jsonld_datasets` first (licence, dates, coverage, distribution), then `meta_description` and `text_start`. Pick the most specific data file from the distribution or `data_links` and `sample_data_file` it, if its host is allowlisted. If downloads need a login or subscription, set `access.auth_required = true`.\n     - `frictionless_datapackage`: `summarize_datapackage` with a `field_filter` for the use case's geography (e.g. the country code prefix the use case needs). Never sample the large CSVs it lists.\n     - `json_stat`: read the summary (dimensions, time, geo codes, warnings).\n     - `data_file`: the sample profile is already in the result. Find documentation for the file (repository README, parent page) if you can, using `probe_url`.\n     - `json_api`: use the shape and dates found. One more call at most.\n     - `login_wall` / `unreachable` / a refused host: record `access.reachable = false` (or `auth_required = true` for a login wall), say which host or credential would be needed, and stop.\n  3. Licence: use the licence from `inspect_dataset_link` and say where it was found (`found_in`). If none was found, look once on the provider's terms page with `probe_url`. Otherwise record null. Never assume a portal's usual licence.\n  4. Copy `canonical_ref` from `inspect_dataset_link` into the record.\n  5. Put what the **sample** showed in `sample_findings`, naming the column: sentinel values, negative quantities, zero shares, odd value sets (country spellings), date formats, personal-looking columns. A sample's date range is the range of the first rows only: take `temporal.start/end` from the documentation, not from the sample, unless the sample is the whole file.\n  6. Decide what the data **is**: entity, grain, period, geography, population. The Risk Assessor judges fit from this.\n\nField rules:\n- `temporal.start` / `temporal.end` are ISO dates (YYYY-MM-DD) of the **data period**. Use `end = null` only for sources that are still updating. `grain` is one of the schema's values.\n- `access.approx_size_bytes`: the largest file or table size you found stated (descriptor bytes, content-length, row counts x width if stated), else null.\n- `access.reachable = false` if the link itself (or its metadata) could not be reached, the host was refused, or the store cannot be restored. A data file that timed out or is an archive that cannot be sampled does NOT make the source unreachable when its metadata was read; note it in `quality_notes`.\n- `licence.mixed_sources = true` when different fields or files come from upstream providers with different terms.\n- `spatial.code_system`: how places are identified (ISO2, ISO3, free-text country names, Eurostat codes, ...). This decides whether joins will work.\n- `schema.documented`: \"structured\" when fields come with names and types, \"free_text_only\" when they are only described in prose, \"none\" otherwise.\n- At least three `provenance` entries. Put everything you could not establish in `unknowns`.\n",
+ "messages": [
+  {
+   "role": "user",
+   "content": "<use_case_spec>\n{\n \"id\": \"UC2\",\n \"title\": \"Ice-cream sales: do hot days and public holidays raise our sales?\",\n \"client\": \"Valdena Gelato Shop (fictional, northern Italy)\",\n \"as_of\": \"2026-10-15\",\n \"geography\": {\n  \"primary\": [\n   \"IT\"\n  ],\n  \"secondary\": []\n },\n \"windows\": [\n  {\n   \"id\": \"history\",\n   \"start\": \"2023-06-01\",\n   \"end\": \"2025-05-31\",\n   \"purpose\": \"Two summers of daily sales, to see how weather and holidays affect them.\"\n  },\n  {\n   \"id\": \"recent\",\n   \"start\": \"2025-06-01\",\n   \"end\": \"2026-03-31\",\n   \"purpose\": \"The most recent months, to check that the pattern still holds.\"\n  }\n ],\n \"needs\": [\n  {\n   \"id\": \"N1\",\n   \"name\": \"Daily ice-cream sales by product\",\n   \"priority\": \"must\",\n   \"min_grain\": \"daily\",\n   \"windows\": [\n    \"history\",\n    \"recent\"\n   ]\n  },\n  {\n   \"id\": \"N2\",\n   \"name\": \"Mapping of product codes before and after the 2024 code change\",\n   \"priority\": \"must\",\n   \"min_grain\": \"static\",\n   \"windows\": [\n    \"history\"\n   ]\n  },\n  {\n   \"id\": \"N3\",\n   \"name\": \"Daily maximum temperature\",\n   \"priority\": \"must\",\n   \"min_grain\": \"daily\",\n   \"windows\": [\n    \"history\",\n    \"recent\"\n   ]\n  },\n  {\n   \"id\": \"N4\",\n   \"name\": \"Public holidays in Italy\",\n   \"priority\": \"should\",\n   \"min_grain\": \"daily\",\n   \"windows\": [\n    \"history\",\n    \"recent\"\n   ]\n  },\n  {\n   \"id\": \"N5\",\n   \"name\": \"Shop opening days and local events\",\n   \"priority\": \"should\",\n   \"min_grain\": \"daily\",\n   \"windows\": [\n    \"history\",\n    \"recent\"\n   ]\n  }\n ]\n}\n</use_case_spec>\n\n<candidate>\n{\n \"source_id\": \"internal.sales.daily_by_product\",\n \"kind\": \"internal\",\n \"title\": \"Daily sales by product (till system)\",\n \"location\": \"azure://valdena-gelato/sales/daily_by_product\",\n \"need_ids\": [\n  \"N1\",\n  \"N2\"\n ],\n \"target_windows\": [\n  \"history\",\n  \"recent\"\n ],\n \"why_relevant\": \"The only internal daily sales table. It has sale_date, product_code, units_sold and revenue_eur. The catalog gives coverage from 2022-01-01 with no end date, daily refresh, last refreshed 2026-10-14, about 310k rows, no PII, owner Retail Operations (steward named in the catalog). It should cover both windows. It also holds the old (L-suffix) and new product codes seen in the sales rows, which N2 needs for matching.\",\n \"found_via\": \"search_internal_catalog('daily ice cream sales by product'); get_catalog_entry('sales.daily_by_product'); wiki backlink till_migration_2024\",\n \"suspected_issues\": [\n  \"Wiki till_migration_2024 (last edited 2024-03-12): the till was replaced 2024-02-05 to 2024-03-10, with no sales recorded and no rows in this table. These days are missing, not zero. They fall inside the history window.\",\n  \"Wiki product_codes_2024 (last edited 2024-04-02): product codes changed from 2024-04-01 and codes ending in 'L' were replaced. The product_code series is split across the change, so product-level history is not continuous.\",\n  \"The catalog does not say whether revenue_eur is net or gross of VAT, and does not define units_sold (scoops, tubs or kg). Both are unknown.\",\n  \"The catalog does not say whether returns, voids or discounts are included.\",\n  \"The catalog does not say whether days with no sales are recorded as zero rows or are absent. Closed days versus no-sale days cannot be separated from this table alone.\",\n  \"The catalog classification is 'confidential'. Access is by request to Retail Operations.\",\n  \"Catalog temporal_coverage.end is null, so the recent window's completeness and any late loading are unverified.\"\n ],\n \"canonical_ref\": null\n}\n</candidate>\n\nProfile this one source and call submit_catalog_record."
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "type": "text",
+     "text": "Starting the profile of the internal source. I'll read the full catalog entry first and then the wiki pages it links to, in parallel."
+    },
+    {
+     "type": "tool_use",
+     "id": "toolu_de7f3c77996c4cb9af03b2b7",
+     "name": "get_catalog_entry",
+     "input": {
+      "entry_id": "sales.daily_by_product"
+     }
+    },
+    {
+     "type": "tool_use",
+     "id": "toolu_11f6fa37e04c45e092badaa5",
+     "name": "read_wiki_page",
+     "input": {
+      "page_id": "till_migration_2024"
+     }
+    },
+    {
+     "type": "tool_use",
+     "id": "toolu_c326990fe8db4c4488e16f56",
+     "name": "read_wiki_page",
+     "input": {
+      "page_id": "product_codes_2024"
+     }
+    }
+   ]
+  },
+  {
+   "role": "user",
+   "content": [
+    {
+     "type": "tool_result",
+     "tool_use_id": "toolu_de7f3c77996c4cb9af03b2b7",
+     "content": "{\"source_id\": \"internal.sales.daily_by_product\", \"entry\": {\"id\": \"sales.daily_by_product\", \"display_name\": \"Daily sales by product\", \"description\": \"Units sold and revenue per product per day, from the till system.\", \"domain\": \"Retail\", \"owner\": \"Retail Operations\", \"steward\": \"Marco Bianchi\", \"status\": \"active\", \"classification\": \"confidential\", \"contains_pii\": false, \"grain\": \"daily\", \"temporal_coverage\": {\"start\": \"2022-01-01\", \"end\": null}, \"refresh_cadence\": \"daily\", \"last_refreshed\": \"2026-10-14\", \"location\": \"azure://valdena-gelato/sales/daily_by_product\", \"access\": {\"method\": \"warehouse_sql\", \"request_process\": \"Request to Retail Operations\"}, \"row_count_approx\": 310000, \"columns\": [{\"name\": \"sale_date\", \"type\": \"date\", \"description\": \"Day of sale\", \"pii\": false}, {\"name\": \"product_code\", \"type\": \"string\", \"description\": \"Product code, see the product list\", \"pii\": false}, {\"name\": \"units_sold\", \"type\": \"integer\", \"description\": \"Units sold that day\", \"pii\": false}, {\"name\": \"revenue_eur\", \"type\": \"numeric\", \"description\": \"Revenue in euros that day\", \"pii\": false}]}, \"wiki_backlinks\": [\"till_migration_2024\"], \"catalog_exported_at\": \"2026-10-14T06:00:00Z\"}"
+    },
+    {
+     "type": "tool_result",
+     "tool_use_id": "toolu_11f6fa37e04c45e092badaa5",
+     "content": "{\"page_id\": \"till_migration_2024\", \"title\": \"Till system replacement (2024)\", \"owner\": \"Retail Operations\", \"last_edited\": \"2024-03-12\", \"body\": \"# Till system replacement (2024)\\n- The till system was replaced between 2024-02-05 and 2024-03-10.\\n- No sales were recorded in that period. Treat those days as missing, not as zero sales.\\n- `sales.daily_by_product` has no rows for those days.\"}"
+    },
+    {
+     "type": "tool_result",
+     "tool_use_id": "toolu_c326990fe8db4c4488e16f56",
+     "content": "{\"page_id\": \"product_codes_2024\", \"title\": \"Product code change (2024)\", \"owner\": \"Retail Operations\", \"last_edited\": \"2024-04-02\", \"body\": \"# Product code change (2024)\\n- From 2024-04-01, product codes changed. Codes ending in \\\"L\\\" were replaced by new codes.\\n- No mapping table exists between the old and new codes.\\n- Old and new codes can only be matched by product name, and some names are not unique.\\n- `sales.products` lists only the current codes.\"}"
+    }
+   ]
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "type": "text",
+     "text": "The catalog entry and both wiki backlinks are read. I'm submitting the record. It flags three things: the missing till-migration days, the lack of any old-to-new product code mapping, and several undefined fields."
+    },
+    {
+     "type": "tool_use",
+     "id": "toolu_9b703be04614445bb56250a4",
+     "name": "submit_catalog_record",
+     "input": {
+      "source_id": "internal.sales.daily_by_product",
+      "kind": "internal",
+      "title": "Daily sales by product (till system)",
+      "location": "azure://valdena-gelato/sales/daily_by_product",
+      "status": "active",
+      "summary": "Internal till-system table with units sold and revenue in euros per product per day, with about 310k rows. The catalog gives coverage from 2022-01-01 with no end date, a daily refresh and a last refresh of 2026-10-14. That would cover both use-case windows. Wiki pages say there are no rows for 2024-02-05 to 2024-03-10 (till replacement), and product codes changed from 2024-04-01 with no old-to-new mapping table. So product-level history is not continuous. The data has no location column, and the catalog is silent on VAT, the unit definition, returns/discounts and zero-sale days.",
+      "schema": {
+       "documented": "structured",
+       "fields": [
+        {
+         "name": "sale_date",
+         "type": "date",
+         "unit": null,
+         "description": "Day of sale",
+         "pii": false
+        },
+        {
+         "name": "product_code",
+         "type": "string",
+         "unit": null,
+         "description": "Product code, see the product list",
+         "pii": false
+        },
+        {
+         "name": "units_sold",
+         "type": "integer",
+         "unit": "unknown (scoops, tubs or kg not defined)",
+         "description": "Units sold that day",
+         "pii": false
+        },
+        {
+         "name": "revenue_eur",
+         "type": "numeric",
+         "unit": "EUR",
+         "description": "Revenue in euros that day",
+         "pii": false
+        }
+       ],
+       "field_count": 4,
+       "notes": "Types and descriptions come from the catalog entry. The catalog does not say whether revenue_eur is net or gross of VAT, what a 'unit' is, or whether returns, voids or discounts are included. The product_code description points to a product list (sales.products), which per wiki product_codes_2024 holds current codes only. No row-level sample was taken: warehouse_sql access is by request and no sampling tool applies to this store."
+      },
+      "temporal": {
+       "start": "2022-01-01",
+       "end": null,
+       "open_ended": true,
+       "grain": "daily",
+       "refresh_cadence": "daily",
+       "metadata_last_updated": "2026-10-14 (catalog last_refreshed; catalog exported 2026-10-14T06:00:00Z)"
+      },
+      "spatial": {
+       "coverage": [
+        "IT"
+       ],
+       "code_system": null,
+       "notes": "No geography column in the schema. The table appears to be a single shop's till data. 'Northern Italy' comes from the use-case spec, not from the catalog. Whether the table covers one shop or several is not stated."
+      },
+      "ownership": {
+       "owner": "Retail Operations",
+       "steward": "Marco Bianchi",
+       "publisher": null
+      },
+      "licence": {
+       "name": "internal",
+       "url": null,
+       "commercial_use": "not_applicable",
+       "mixed_sources": false,
+       "attribution_text": null,
+       "agreement_status": null,
+       "evidence": "Internal source. The catalog entry (get_catalog_entry sales.daily_by_product) gives classification 'confidential' and no separate licence."
+      },
+      "access": {
+       "method": "warehouse_sql",
+       "auth_required": true,
+       "request_process": "Request to Retail Operations",
+       "reachable": true,
+       "approx_size_bytes": null,
+       "classification": "confidential"
+      },
+      "declared_metadata": {
+       "contains_pii": false,
+       "classification": "confidential",
+       "domain": "Retail",
+       "grain": "daily",
+       "refresh_cadence": "daily",
+       "last_refreshed": "2026-10-14",
+       "temporal_coverage": {
+        "start": "2022-01-01",
+        "end": null
+       },
+       "row_count_approx": 310000,
+       "status": "active"
+      },
+      "documentation_excerpts": [
+       "till_migration_2024 (last edited 2024-03-12): \"The till system was replaced between 2024-02-05 and 2024-03-10.\"",
+       "till_migration_2024: \"No sales were recorded in that period. Treat those days as missing, not as zero sales.\"",
+       "till_migration_2024: \"`sales.daily_by_product` has no rows for those days.\"",
+       "product_codes_2024 (last edited 2024-04-02): \"From 2024-04-01, product codes changed. Codes ending in \\\"L\\\" were replaced by new codes.\"",
+       "product_codes_2024: \"No mapping table exists between the old and new codes.\"",
+       "product_codes_2024: \"Old and new codes can only be matched by product name, and some names are not unique.\"",
+       "product_codes_2024: \"`sales.products` lists only the current codes.\""
+      ],
+      "quality_notes": [
+       "Gap inside the history window: wiki till_migration_2024 (edited 2024-03-12) says there are no rows for 2024-02-05 to 2024-03-10 (35 days). They are missing, not zero. The catalog says nothing about this and still gives continuous 'daily' coverage from 2022-01-01. Documentation is more specific than the catalog.",
+       "Product code break: wiki product_codes_2024 (edited 2024-04-02) says codes changed from 2024-04-01 and old 'L'-suffix codes were replaced. The catalog describes product_code only as 'see the product list' and does not mention the change. Product-level series are split at 2024-04-01.",
+       "N2 is not met by this table. It holds the codes on both sides of the change but not a mapping. The wiki says no mapping table exists and sales.products lists current codes only. Matching would need product names, which are not unique for some products. The candidate's claim that old and new codes are 'seen in the sales rows' was not checked in this profile (no rows read).",
+       "The catalog does not define units_sold (scoops, tubs or kg), says nothing on VAT treatment of revenue_eur, and says nothing on returns, voids or discounts.",
+       "The catalog does not say whether zero-sale days are stored as zero rows or are absent. Closed days cannot be told apart from no-sale days from this table alone. The same applies to the migration gap, where absence is documented only by the wiki.",
+       "Timing mismatch to note: the till replacement ended 2024-03-10 but the code change is dated 2024-04-01, so rows between 2024-03-11 and 2024-03-31 may still use old codes. This is inferred from the two wiki dates and is not confirmed.",
+       "Freshness: catalog temporal_coverage.end is null and last_refreshed is 2026-10-14, which is after the recent window (ends 2026-03-31). So the window should be loaded, but completeness, late loading or restatements were not verified. The catalog was exported 2026-10-14, so its freshness is about 7 weeks older than today (2026-12-02).",
+       "Catalog says the data covers 2022-01-01 onward. The use case needs 2023-06-01 to 2026-03-31, which is inside that range, apart from the documented gap.",
+       "The data is classified confidential and accessed by request, so use needs approval from Retail Operations."
+      ],
+      "provenance": [
+       {
+        "claim": "Schema, owner, steward, status, classification, grain, coverage start, refresh cadence, last refreshed, row count and access method",
+        "evidence": "get_catalog_entry('sales.daily_by_product')"
+       },
+       {
+        "claim": "No rows or sales 2024-02-05 to 2024-03-10 (till replacement); days are missing, not zero",
+        "evidence": "read_wiki_page('till_migration_2024'), last_edited 2024-03-12"
+       },
+       {
+        "claim": "Product codes changed from 2024-04-01, no mapping table exists, and sales.products lists current codes only",
+        "evidence": "read_wiki_page('product_codes_2024'), last_edited 2024-04-02"
+       },
+       {
+        "claim": "Wiki backlinks for the entry are only till_migration_2024; product_codes_2024 was supplied by the candidate and not listed as a backlink",
+        "evidence": "get_catalog_entry('sales.daily_by_product') field wiki_backlinks"
+       },
+       {
+        "claim": "Licence is internal, not applicable for commercial use",
+        "evidence": "Internal-source rule; catalog entry has classification 'confidential' and no licence field"
+       },
+       {
+        "claim": "Geography is northern Italy and the windows and needs come from the use case",
+        "evidence": "use_case_spec UC2 (geography.primary IT, windows, needs N1/N2)"
+       }
+      ],
+      "unknowns": [
+       "Whether revenue_eur is net or gross of VAT",
+       "Definition of units_sold (scoops, tubs, kg)",
+       "Whether returns, voids and discounts are included",
+       "Whether zero-sale days are stored as zero rows or are absent",
+       "Whether the table covers a single shop or several",
+       "Actual completeness of the recent window (2025-06-01 to 2026-03-31) and any late loading",
+       "Whether other gaps exist besides 2024-02-05 to 2024-03-10",
+       "Which product codes and how many are affected by the 2024 change, and whether rows 2024-03-11 to 2024-03-31 use old or new codes",
+       "Whether any mapping of old to new codes exists outside the catalog and wiki",
+       "Licence terms other than the internal classification",
+       "Actual file or table size in bytes",
+       "Whether the last_refreshed date of 2026-10-14 is still current as of 2026-12-02"
+      ],
+      "canonical_ref": null,
+      "sample_findings": []
+     }
+    }
+   ]
+  },
+  {
+   "role": "user",
+   "content": [
+    {
+     "type": "tool_result",
+     "tool_use_id": "toolu_9b703be04614445bb56250a4",
+     "content": "accepted"
+    }
+   ]
+  }
+ ]
+}

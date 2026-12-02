@@ -1,0 +1,342 @@
+{
+ "agent": "profiler__api.open_meteo_archive",
+ "system": "# Operating rules (all discovery agents)\n\nYou are one agent in a data-discovery system. The goal is to locate, catalog and assess the feasibility of data sources for a business problem **before any pipeline is built**.\n\n- **Metadata first, then a small sample, never the whole dataset.** Work from catalog entries, wiki pages, API metadata, landing pages, descriptors and terms pages. You may read a capped sample of a data file with `sample_data_file` to check structure and quality, but never try to download a whole dataset. Do not copy personal data (names, emails, addresses, ids) into your output.\n- **Provenance.** Every claim you make about a source must be traceable to a tool call (tool name and argument), a URL, a catalog field or a wiki page id.\n- **Unknown stays unknown.** If no source states a licence, owner, refresh cadence, consent or coverage date, record null or \"unknown\" and say so. Never infer one from what is typical.\n- **Guardrails are findings.** A refused host (DOMAIN_NOT_ALLOWLISTED), a timeout, a 401/403, an expired agreement or a restricted table is evidence to record. Do not look for another route to the same data.\n- **Documentation beats catalog metadata when it is more specific or more recent.** When they disagree, record both, with dates.\n- **Be economical.** Use the fewest tool calls that answer the question, and run independent calls in parallel. Stop when you have enough evidence, and finish by calling your submit tool.\n\n\n# Role: Profiler\n\nYou profile **one** candidate source and return a **catalog record**: an auto-generated summary of schema, freshness, ownership, licence, access and documented quality issues, with provenance for every claim.\n\nWhat to gather, by kind:\n- **internal**: `get_catalog_entry` (all fields), then every wiki backlink and related doc with `read_wiki_page`. Record catalog vs wiki disagreements in `quality_notes`, quoting both sides with dates. Internal sources have `licence.name = \"internal\"` and `commercial_use = \"not_applicable\"`.\n- **public_api**: `list_external_register` for the endpoint, then one or two small `call_public_api` probes to check that it responds and which period it covers (probe both ends of the needed windows if coverage is in doubt). Read the provider's terms with `probe_url` on `terms_url` and record the licence and its exact source.\n- **vendor_feed**: read the register entry. Do not try to call it. Record the agreement status and detail in `licence.agreement_status`, and set `access.reachable` to false when credentials are revoked or not issued.\n- **dataset_link** (any URL a human supplied; the link can point anywhere):\n  1. `inspect_dataset_link` on the link. It tells you the link type and gives metadata, licence evidence, files and next steps.\n  2. By link type:\n     - `uci_dataset_page`: read `metadata` (declared flags, notes, variables). If `data_url` exists, `sample_data_file` on it. Otherwise the data is only in an archive: describe the schema from the metadata and say the sample was not possible.\n     - `landing_page` (portals such as Kaggle, Zenodo, data.gov, CKAN or Hugging Face): read `jsonld_datasets` first (licence, dates, coverage, distribution), then `meta_description` and `text_start`. Pick the most specific data file from the distribution or `data_links` and `sample_data_file` it, if its host is allowlisted. If downloads need a login or subscription, set `access.auth_required = true`.\n     - `frictionless_datapackage`: `summarize_datapackage` with a `field_filter` for the use case's geography (e.g. the country code prefix the use case needs). Never sample the large CSVs it lists.\n     - `json_stat`: read the summary (dimensions, time, geo codes, warnings).\n     - `data_file`: the sample profile is already in the result. Find documentation for the file (repository README, parent page) if you can, using `probe_url`.\n     - `json_api`: use the shape and dates found. One more call at most.\n     - `login_wall` / `unreachable` / a refused host: record `access.reachable = false` (or `auth_required = true` for a login wall), say which host or credential would be needed, and stop.\n  3. Licence: use the licence from `inspect_dataset_link` and say where it was found (`found_in`). If none was found, look once on the provider's terms page with `probe_url`. Otherwise record null. Never assume a portal's usual licence.\n  4. Copy `canonical_ref` from `inspect_dataset_link` into the record.\n  5. Put what the **sample** showed in `sample_findings`, naming the column: sentinel values, negative quantities, zero shares, odd value sets (country spellings), date formats, personal-looking columns. A sample's date range is the range of the first rows only: take `temporal.start/end` from the documentation, not from the sample, unless the sample is the whole file.\n  6. Decide what the data **is**: entity, grain, period, geography, population. The Risk Assessor judges fit from this.\n\nField rules:\n- `temporal.start` / `temporal.end` are ISO dates (YYYY-MM-DD) of the **data period**. Use `end = null` only for sources that are still updating. `grain` is one of the schema's values.\n- `access.approx_size_bytes`: the largest file or table size you found stated (descriptor bytes, content-length, row counts x width if stated), else null.\n- `access.reachable = false` if the link itself (or its metadata) could not be reached, the host was refused, or the store cannot be restored. A data file that timed out or is an archive that cannot be sampled does NOT make the source unreachable when its metadata was read; note it in `quality_notes`.\n- `licence.mixed_sources = true` when different fields or files come from upstream providers with different terms.\n- `spatial.code_system`: how places are identified (ISO2, ISO3, free-text country names, Eurostat codes, ...). This decides whether joins will work.\n- `schema.documented`: \"structured\" when fields come with names and types, \"free_text_only\" when they are only described in prose, \"none\" otherwise.\n- At least three `provenance` entries. Put everything you could not establish in `unknowns`.\n",
+ "messages": [
+  {
+   "role": "user",
+   "content": "<use_case_spec>\n{\n \"id\": \"UC2\",\n \"title\": \"Ice-cream sales: do hot days and public holidays raise our sales?\",\n \"client\": \"Valdena Gelato Shop (fictional, northern Italy)\",\n \"as_of\": \"2026-10-15\",\n \"geography\": {\n  \"primary\": [\n   \"IT\"\n  ],\n  \"secondary\": []\n },\n \"windows\": [\n  {\n   \"id\": \"history\",\n   \"start\": \"2023-06-01\",\n   \"end\": \"2025-05-31\",\n   \"purpose\": \"Two summers of daily sales, to see how weather and holidays affect them.\"\n  },\n  {\n   \"id\": \"recent\",\n   \"start\": \"2025-06-01\",\n   \"end\": \"2026-03-31\",\n   \"purpose\": \"The most recent months, to check that the pattern still holds.\"\n  }\n ],\n \"needs\": [\n  {\n   \"id\": \"N1\",\n   \"name\": \"Daily ice-cream sales by product\",\n   \"priority\": \"must\",\n   \"min_grain\": \"daily\",\n   \"windows\": [\n    \"history\",\n    \"recent\"\n   ]\n  },\n  {\n   \"id\": \"N2\",\n   \"name\": \"Mapping of product codes before and after the 2024 code change\",\n   \"priority\": \"must\",\n   \"min_grain\": \"static\",\n   \"windows\": [\n    \"history\"\n   ]\n  },\n  {\n   \"id\": \"N3\",\n   \"name\": \"Daily maximum temperature\",\n   \"priority\": \"must\",\n   \"min_grain\": \"daily\",\n   \"windows\": [\n    \"history\",\n    \"recent\"\n   ]\n  },\n  {\n   \"id\": \"N4\",\n   \"name\": \"Public holidays in Italy\",\n   \"priority\": \"should\",\n   \"min_grain\": \"daily\",\n   \"windows\": [\n    \"history\",\n    \"recent\"\n   ]\n  },\n  {\n   \"id\": \"N5\",\n   \"name\": \"Shop opening days and local events\",\n   \"priority\": \"should\",\n   \"min_grain\": \"daily\",\n   \"windows\": [\n    \"history\",\n    \"recent\"\n   ]\n  }\n ]\n}\n</use_case_spec>\n\n<candidate>\n{\n \"source_id\": \"api.open_meteo_archive\",\n \"kind\": \"public_api\",\n \"title\": \"Open-Meteo Historical Weather API (reanalysis)\",\n \"location\": \"https://archive-api.open-meteo.com/v1/archive\",\n \"need_ids\": [\n  \"N3\"\n ],\n \"target_windows\": [\n  \"history\",\n  \"recent\"\n ],\n \"why_relevant\": \"The register source for daily maximum temperature (temperature_2m_max). It needs a justified latitude and longitude for northern Italy and timezone Europe/Rome. The register lists agreement_status not_required_open_data and approved purposes prototyping and production. No internal weather table exists.\",\n \"found_via\": \"list_external_register; search_internal_catalog('daily maximum temperature') and ('weather data shop location') found no internal weather source\",\n \"suspected_issues\": [\n  \"Register default_query uses Milan coordinates (45.46, 9.19) and timezone UTC. Both must be overridden, and the chosen coordinates recorded as an assumption because no source names the shop's city.\",\n  \"The register's default query asks for hourly variables, not daily. The daily variable temperature_2m_max has to be requested instead.\",\n  \"The data is reanalysis on a grid, so it may differ from a station reading at the shop.\",\n  \"Archive lag at the latest dates is unknown, so coverage to 2026-03-31 needs checking.\",\n  \"The terms at https://open-meteo.com/en/licence have not been read yet. Production use should be confirmed against them.\",\n  \"The register says to keep probe ranges to a few days.\"\n ],\n \"canonical_ref\": null\n}\n</candidate>\n\nProfile this one source and call submit_catalog_record."
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "type": "text",
+     "text": "Reading the register entry for api.open_meteo_archive and the provider's terms page first. The API probes come after, once I have the endpoint template."
+    },
+    {
+     "type": "tool_use",
+     "id": "toolu_7637dee04aec4fddaf188b27",
+     "name": "list_external_register",
+     "input": {}
+    },
+    {
+     "type": "tool_use",
+     "id": "toolu_2a6a50c877ca4cfbb8c5c25e",
+     "name": "probe_url",
+     "input": {
+      "url": "https://open-meteo.com/en/licence"
+     }
+    }
+   ]
+  },
+  {
+   "role": "user",
+   "content": [
+    {
+     "type": "tool_result",
+     "tool_use_id": "toolu_7637dee04aec4fddaf188b27",
+     "content": "{\"use_case\": \"UC2\", \"sources\": [{\"id\": \"policy.open_data_links\", \"kind\": \"policy\", \"title\": \"Open-data policy for dataset links supplied by analysts\", \"use_cases\": [\"UC1\", \"UC2\"], \"agreement_status\": \"not_required_open_data\", \"approved_purposes\": [\"prototyping\", \"benchmarking\", \"context\"], \"notes\": \"Legal allows publicly available datasets (repositories such as UCI or Zenodo, statistics offices, open-data portals) for prototyping, benchmarking and context, subject to each dataset's own licence as read at its source. Datasets behind a login, with an unknown licence or a non-commercial licence need Legal review before use. Production use of any external dataset needs Legal sign-off.\", \"docs_url\": null, \"terms_url\": null}, {\"id\": \"api.open_meteo_archive\", \"kind\": \"public_api\", \"title\": \"Open-Meteo Historical Weather API (reanalysis)\", \"use_cases\": [\"UC1\", \"UC2\"], \"agreement_status\": \"not_required_open_data\", \"approved_purposes\": [\"prototyping\", \"production\"], \"endpoint\": \"https://archive-api.open-meteo.com/v1/archive\", \"path_params\": [], \"default_query\": {\"latitude\": \"45.46\", \"longitude\": \"9.19\", \"start_date\": \"2014-01-01\", \"end_date\": \"2014-01-03\", \"hourly\": \"temperature_2m,shortwave_radiation\", \"timezone\": \"UTC\"}, \"param_notes\": \"latitude/longitude decimal degrees; start_date/end_date YYYY-MM-DD; hourly or daily variable lists. Keep probe ranges to a few days.\", \"docs_url\": \"https://open-meteo.com/en/docs/historical-weather-api\", \"terms_url\": \"https://open-meteo.com/en/licence\"}, {\"id\": \"api.nager_public_holidays\", \"kind\": \"public_api\", \"title\": \"Nager.Date public holidays API\", \"use_cases\": [\"UC1\", \"UC2\"], \"agreement_status\": \"not_required_open_data\", \"approved_purposes\": [\"prototyping\", \"production\"], \"endpoint\": \"https://date.nager.at/api/v3/PublicHolidays/{year}/{country}\", \"path_params\": [\"year\", \"country\"], \"default_query\": {}, \"param_notes\": \"country is ISO 3166-1 alpha-2 (PT, GB, FR, ...).\", \"docs_url\": \"https://date.nager.at/Api\", \"terms_url\": \"https://github.com/nager/Nager.Date\"}]}"
+    },
+    {
+     "type": "tool_result",
+     "tool_use_id": "toolu_2a6a50c877ca4cfbb8c5c25e",
+     "content": "{\"url\": \"https://open-meteo.com/en/licence\", \"final_url\": \"https://open-meteo.com/en/licence\", \"status\": 200, \"error\": null, \"content_type\": \"text/html; charset=utf-8\", \"content_length_header\": null, \"last_modified_header\": \"Wed, 02 Dec 2026 12:32:14 GMT\", \"bytes_read\": 40951, \"truncated\": false, \"from_cache\": true, \"format\": \"html\", \"title\": \"🧑‍⚖️ Licence | Open-Meteo.com\", \"text_start\": \"🧑‍⚖️ Licence | Open-Meteo.com Open-Meteo Home Features Pricing API Docs Animations Toggle theme Licence Data Sources Open-Meteo utilises open-data from various national weather services including: Atmospheric, ensemble and wave forecasts from Deutscher Wetterdienst DWD ( CC-BY Licence ) Atmospheric, ensemble and wave forecasts from European Centre for Medium-Range Weather Forecasts ECMWF ( CC-BY Licence ) Atmospheric, ensemble and wave forecasts from NOAA NCEP ( Licence ) Atmospheric and ensemble forecasts from Canadian Meteorological Centre CMC ( Licence ) Atmospheric and wave forecasts from Météo-France ( Licence ) Atmospheric forecasts from Japan Meteorological Agency JMA ( Licence ) Atmospheric forecasts from Norwegian Meteorological Institute ( CC-BY Licence ) Atmospheric forecasts from Chinese Meteorological Administration CMA ( CC-BY Licence ) Atmospheric forecasts from Australian Bureau of Meteorology BOM ( CC-BY Licence ) Atmospheric forecasts from Royal Netherlands Meteorological Institute KNMI ( CC-BY Licence ) Atmospheric forecasts from Danish Meteorological Institute DMI ( CC-BY Licence ) Atmospheric forecasts from UK Met Office ( CC-BY-SA Licence ) Atmospheric forecasts from ItaliaMeteo-ARPAE ( CC-BY Licence ) Atmospheric forecasts from MeteoSwiss ( CC-BY Licence ) Wave forecasts from Copernicus Marine Service ( Licence ) Weather reanalysis, air quality forecasts and elevation data from Copernicus Climate Change Service C3S ( Licence ) Flood forecasts from Global Flood Awareness System GloFAS ( Licence ) Location database from GeoNames ( CC-BY Licence ) Icons from Weather Icons ( SIL OFL 1.1 ) Licence API data are offered under Attribution 4.0 International (CC BY 4.0) You are free to share: copy and redistribute the material in any medium or format and adapt: remix, transform, and build upon the material. Attribution: You must give appropriate credit, provide a link to the licence, and indicate if changes were made. You may do so in any reasonable manner, but not in any way that suggests the licensor endorses you or your use. You must include a link next to any location Open-Meteo data are displayed, for example: < a href = \\\" https://open-meteo.com/ \\\" > Weather data by Open-Meteo.com </ a > Open-Meteo is open-source Source code is available on GitHub under the GNU Affero General Public Licence Version 3 AGPLv3 or any later version. You can find the licence here . Citation We encourage researchers in the field of meteorology and related disciplines to cite Open-Meteo in their work. By acknowledging Open-Meteo as the source of weather data and forecasts used in their research, researchers contribute to the growing body of knowledge and advancements in the field. Citing Open-Meteo not only gives proper credit to the API but also promotes transparency, reproducibility, and collaboration within the scientific community. Together, let's foster a culture of recognition and support for open-source initiatives like Open-Meteo, ensuring that future researchers can benefit from the valuable resources it provides. Citation: APA MLA Harvard BibTeX Zippenfenig, P. (2023). Open-Meteo.com Weather API [Computer software]. Zenodo. https://doi.org/10.5281/ZENODO.7970649 Open-Meteo Features Pricing About us & Contact Licence Terms & Privacy Weather APIs Weather Forecast API Historical Weather API ECMWF API GFS & RRFS Forecast API Météo-France API DWD ICON API GEM API JMA API Met Norway API Other APIs Ensemble API Climate Change API Marine We\", \"text_chars\": 3693, \"licence_snippets\": [\"🧑‍⚖️ Licence | Open-Meteo.com Open-Meteo Home Features Pricing API Docs Animations Toggle theme Licence Data Sources Open-Meteo utilises open-data from various national weather services including: Atmospheric, ensemble and wave fore\", \"asts from Deutscher Wetterdienst DWD ( CC-BY Licence ) Atmospheric, ensemble and wave forecasts from European Centre for Medium-Range Weather Forecasts ECMWF ( CC-BY Licence ) Atmospheric, ensemble and wave forecasts from NOAA NCEP ( Licence ) Atmospheric and ensemble forecasts from Canadian Meteorological Centre CMC ( Licence ) Atmospheric and wave forecasts from Météo-France ( Lic\", \"Météo-France ( Licence ) Atmospheric forecasts from Japan Meteorological Agency JMA ( Licence ) Atmospheric forecasts from Norwegian Meteorological Institute ( CC-BY Licence ) Atmospheric forecasts from Chinese Meteorological Administration CMA ( CC-BY Licence ) Atmospheric forecasts from Australian Bureau of Meteorology BOM ( CC-BY Licence ) Atmospheric forecasts from Royal Netherl\", \") Atmospheric forecasts from Royal Netherlands Meteorological Institute KNMI ( CC-BY Licence ) Atmospheric forecasts from Danish Meteorological Institute DMI ( CC-BY Licence ) Atmospheric forecasts from UK Met Office ( CC-BY-SA Licence ) Atmospheric forecasts from ItaliaMeteo-ARPAE ( CC-BY Licence ) Atmospheric forecasts from MeteoSwiss ( CC-BY Licence ) Wave forecasts from Copernic\", \" forecasts from Copernicus Marine Service ( Licence ) Weather reanalysis, air quality forecasts and elevation data from Copernicus Climate Change Service C3S ( Licence ) Flood forecasts from Global Flood Awareness System GloFAS ( Licence ) Location database from GeoNames ( CC-BY Licence ) Icons from Weather Icons ( SIL OFL 1.1 ) Licence API data are offered under Attribution 4.0 Inter\", \"ational (CC BY 4.0) You are free to share: copy and redistribute the material in any medium or format and adapt: remix, transform, and build upon the material. Attribution: You must give appropriate credit, provide a link to the licence, and indicate if changes were made. You may do so in any reasonable manner, but not in any way that suggests the licensor endorses you or your use. You mu\", \"ps://open-meteo.com/ \\\" > Weather data by Open-Meteo.com </ a > Open-Meteo is open-source Source code is available on GitHub under the GNU Affero General Public Licence Version 3 AGPLv3 or any later version. You can find the licence here . Citation We encourage researchers in the field of meteorology and related disciplines to cite Open-Meteo in their work. By acknowledging Open-Meteo \", \"fenig, P. (2023). Open-Meteo.com Weather API [Computer software]. Zenodo. https://doi.org/10.5281/ZENODO.7970649 Open-Meteo Features Pricing About us & Contact Licence Terms & Privacy Weather APIs Weather Forecast API Historical Weather API ECMWF API GFS & RRFS Forecast API Météo-France API DWD ICON API GEM API JMA API Met Norway API Other APIs Ensemble API Climate Change API Marine W\"], \"licence_links\": [\"/en/licence\", \"/en/terms\", \"https://creativecommons.org/licenses/by-sa/4.0/deed.en\", \"https://creativecommons.org/licenses/by/4.0/\", \"https://eccc-msc.github.io/open-data/licence/readme_en/\", \"https://github.com/open-meteo/open-meteo/blob/main/LICENSE\", \"https://marine.copernicus.eu/user-corner/service-commitments-and-licence\", \"https://object-store.os-api.cci2.ecmwf.int/cci2-prod-catalogue/licenses/cems-floods/cems-floods_428a6e1019ec50b3dad9c37a90d630fab139059933a939dd5df620bfcb420cc3.pdf\", \"https://object-store.os-api.cci2.ecmwf.int/cci2-prod-catalogue/licenses/licence-to-use-copernicus-products/licence-to-use-copernicus-products_b4b9451f54cffa16ecef5c912c9cebd6979925a956e3fa677976e0cf198c2c18.pdf\", \"https://open-meteo.com/en/licence\", \"https://openfontlicense.org/\", \"https://www.dwd.de/EN/service/copyright/copyright_node.html\", \"https://www.jma.go.jp/jma/en/copyright.html\"]}"
+    }
+   ]
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "type": "text",
+     "text": "Probing the archive API at the start of the history window and the end of the recent window. Each probe is three days of daily temperature_2m_max."
+    },
+    {
+     "type": "tool_use",
+     "id": "toolu_57563310a5964b0fa718075f",
+     "name": "call_public_api",
+     "input": {
+      "source_id": "api.open_meteo_archive",
+      "query": {
+       "latitude": "45.46",
+       "longitude": "9.19",
+       "start_date": "2023-06-01",
+       "end_date": "2023-06-03",
+       "daily": "temperature_2m_max",
+       "timezone": "Europe/Rome"
+      }
+     }
+    },
+    {
+     "type": "tool_use",
+     "id": "toolu_632b5016e7d94905b824ec22",
+     "name": "call_public_api",
+     "input": {
+      "source_id": "api.open_meteo_archive",
+      "query": {
+       "latitude": "45.46",
+       "longitude": "9.19",
+       "start_date": "2026-03-29",
+       "end_date": "2026-03-31",
+       "daily": "temperature_2m_max",
+       "timezone": "Europe/Rome"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "role": "user",
+   "content": [
+    {
+     "type": "tool_result",
+     "tool_use_id": "toolu_57563310a5964b0fa718075f",
+     "content": "{\"source_id\": \"api.open_meteo_archive\", \"url\": \"https://archive-api.open-meteo.com/v1/archive?latitude=45.46&longitude=9.19&start_date=2023-06-01&end_date=2023-06-03&hourly=temperature_2m,shortwave_radiation&timezone=Europe%2FRome&daily=temperature_2m_max\", \"status\": 200, \"error\": null, \"content_type\": \"application/json; charset=utf-8\", \"bytes\": 2589, \"truncated\": false, \"from_cache\": false, \"dates_found\": {\"min_date\": \"2023-06-01\", \"max_date\": \"2023-06-03\", \"n_dates\": 75}, \"shape\": {\"latitude\": 45.448154, \"longitude\": 9.169279, \"generationtime_ms\": 0.09131431579589844, \"utc_offset_seconds\": 3600, \"timezone\": \"Europe/Rome\", \"timezone_abbreviation\": \"GMT+1\", \"elevation\": 138.0, \"hourly_units\": {\"time\": \"iso8601\", \"temperature_2m\": \"°C\", \"shortwave_radiation\": \"W/m²\"}, \"hourly\": {\"time\": [\"2023-06-01T00:00\", \"2023-06-01T01:00\", \"2023-06-01T02:00\", \"… 69 more items (total 72)\"], \"temperature_2m\": [16.4, 16.7, 17.1, \"… 69 more items (total 72)\"], \"shortwave_radiation\": [0.0, 0.0, 0.0, \"… 69 more items (total 72)\"]}, \"daily_units\": {\"time\": \"iso8601\", \"temperature_2m_max\": \"°C\"}, \"daily\": {\"time\": [\"2023-06-01\", \"2023-06-02\", \"2023-06-03\"], \"temperature_2m_max\": [25.3, 25.7, 24.9]}}}"
+    },
+    {
+     "type": "tool_result",
+     "tool_use_id": "toolu_632b5016e7d94905b824ec22",
+     "content": "{\"source_id\": \"api.open_meteo_archive\", \"url\": \"https://archive-api.open-meteo.com/v1/archive?latitude=45.46&longitude=9.19&start_date=2026-03-29&end_date=2026-03-31&hourly=temperature_2m,shortwave_radiation&timezone=Europe%2FRome&daily=temperature_2m_max\", \"status\": 200, \"error\": null, \"content_type\": \"application/json; charset=utf-8\", \"bytes\": 2562, \"truncated\": false, \"from_cache\": false, \"dates_found\": {\"min_date\": \"2026-03-29\", \"max_date\": \"2026-03-31\", \"n_dates\": 75}, \"shape\": {\"latitude\": 45.448154, \"longitude\": 9.169279, \"generationtime_ms\": 0.05733966827392578, \"utc_offset_seconds\": 3600, \"timezone\": \"Europe/Rome\", \"timezone_abbreviation\": \"GMT+1\", \"elevation\": 138.0, \"hourly_units\": {\"time\": \"iso8601\", \"temperature_2m\": \"°C\", \"shortwave_radiation\": \"W/m²\"}, \"hourly\": {\"time\": [\"2026-03-29T00:00\", \"2026-03-29T01:00\", \"2026-03-29T02:00\", \"… 69 more items (total 72)\"], \"temperature_2m\": [11.9, 12.7, 12.2, \"… 69 more items (total 72)\"], \"shortwave_radiation\": [0.0, 0.0, 0.0, \"… 69 more items (total 72)\"]}, \"daily_units\": {\"time\": \"iso8601\", \"temperature_2m_max\": \"°C\"}, \"daily\": {\"time\": [\"2026-03-29\", \"2026-03-30\", \"2026-03-31\"], \"temperature_2m_max\": [18.2, 19.2, 15.5]}}}"
+    }
+   ]
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "type": "text",
+     "text": "The licence page states CC BY 4.0 for API data. Both ends of the needed windows responded. I'm reading the linked Terms page to check for any commercial-use restriction before I submit."
+    },
+    {
+     "type": "tool_use",
+     "id": "toolu_a2b49d4bc94c46628a6850b7",
+     "name": "probe_url",
+     "input": {
+      "url": "https://open-meteo.com/en/terms"
+     }
+    }
+   ]
+  },
+  {
+   "role": "user",
+   "content": [
+    {
+     "type": "tool_result",
+     "tool_use_id": "toolu_a2b49d4bc94c46628a6850b7",
+     "content": "{\"url\": \"https://open-meteo.com/en/terms\", \"final_url\": \"https://open-meteo.com/en/terms\", \"status\": 200, \"error\": null, \"content_type\": \"text/html; charset=utf-8\", \"content_length_header\": null, \"last_modified_header\": \"Wed, 02 Dec 2026 14:35:36 GMT\", \"bytes_read\": 39121, \"truncated\": false, \"from_cache\": false, \"format\": \"html\", \"title\": \"🧑‍⚖️ Terms | Open-Meteo.com\", \"text_start\": \"🧑‍⚖️ Terms | Open-Meteo.com Open-Meteo Home Features Pricing API Docs Animations Toggle theme Terms & Privacy Terms of Use Open-Meteo assumes no responsibility for any inaccuracies or omissions in the data, their availability, or any losses or damages resulting from their usage. The accuracy and completeness of the data products and their uninterrupted provision are not guaranteed by Open-Meteo, and they are provided without any warranty, either statutory or otherwise. In any event, Open-Meteo disclaims all liability under these Terms of Use, whether arising from contract, tort, or any other cause. Non-Commercial Use By using the Free API for non-commercial use you agree to following terms: Less than 10'000 API calls per day, 5'000 per hour and 600 per minute. You may only use the free API services for non-commercial purposes. You accept to the CC-BY 4.0 licence, as specified in the licence conditions . We reserve the right to block applications and IP addresses that misuse our service without prior notice. Rate limits are applied by IP addresses and application. If you are using providers like Vercel, Netlify, Render, or Google Sheets you might be rate-limited earlier then expected. Consider using Cloudflare Workers, as we apply limits per Cloudflare user. Non-commercial use is defined as elaborated by creative commons . To make it easier to understand, here are some examples that qualify as non-commercial use: Private or non-profit websites or apps that do not have subscriptions or advertising. Personal home automation purposes. Public research conducted at public institutions. Use in educational content. Voluntary donations, including contributions through a tip jar, are permitted. On the other hand, the following examples are considered commercial use: Websites or apps that have subscriptions or display advertisements. Commercial products or promotional activities. Undisclosed research at commercial entities. If you plan to use our service for commercial purposes or require additional API calls, we kindly request you to consider subscribing to our API plans as explained in detail on the pricing page. Your subscription helps support the continuous development, maintenance, and support of Open-Meteo. API Subscription When using the paid API subscription , you agree to the following terms: By subscribing to our service, you authorize us to charge the applicable subscription fees through the payment gateway Stripe. You agree to provide accurate and up-to-date payment information and promptly update it if there are any changes. Account and Security: You are responsible for maintaining the confidentiality and security of your account login credentials. You agree not to share your account or login information with any third party. You are solely responsible for any activities that occur under your account. Intellectual Property: All intellectual property rights in our SaaS service, including but not limited to software, content, and trademarks, belong to us. You are granted a limited, non-exclusive, and non-transferable licence to use our service for the duration of your subscription. The data obtained through the API is provided under the terms of the CC-BY 4.0 licence, as specified in the licence conditions . Limitation of Liability: Our service is provided on an \\\"as is\\\" and \\\"as available\\\" basis without any warranties, express or implied. We do not guarantee the accuracy, completeness, or reliability of our service or its suitability for\", \"text_chars\": 9904, \"licence_snippets\": [\"🧑‍⚖️ Terms | Open-Meteo.com Open-Meteo Home Features Pricing API Docs Animations Toggle theme Terms & Privacy Terms of Use Open-Meteo assumes no responsibility for any inaccuracies or omissions in the data, their availability, or any losses or damages resulting from their usage. The accuracy and completeness of the data products and their u\", \"aranteed by Open-Meteo, and they are provided without any warranty, either statutory or otherwise. In any event, Open-Meteo disclaims all liability under these Terms of Use, whether arising from contract, tort, or any other cause. Non-Commercial Use By using the Free API for non-commercial use you agree to following terms: Less than 10'000 API calls per day, 5'000 per hour and 600 per minu\", \"5'000 per hour and 600 per minute. You may only use the free API services for non-commercial purposes. You accept to the CC-BY 4.0 licence, as specified in the licence conditions . We reserve the right to block applications and IP addresses that misuse our service without prior notice. Rate limits are applied by IP addresses and application. If you are using providers like Vercel, Net\", \"e rate-limited earlier then expected. Consider using Cloudflare Workers, as we apply limits per Cloudflare user. Non-commercial use is defined as elaborated by creative commons . To make it easier to understand, here are some examples that qualify as non-commercial use: Private or non-profit websites or apps that do not have subscriptions or advertising. Personal home automation purposes. Publ\", \" our SaaS service, including but not limited to software, content, and trademarks, belong to us. You are granted a limited, non-exclusive, and non-transferable licence to use our service for the duration of your subscription. The data obtained through the API is provided under the terms of the CC-BY 4.0 licence, as specified in the licence conditions . Limitation of Liability: Our ser\", \"ervice after 14 days. Upon termination, your access to the service and any associated data may be immediately deactivated. We reserve the right to modify these terms of use at any time. Any changes will be effective immediately upon posting the revised terms on our website. All changes are transparently tracked on GitHub . Governing Law: These terms of use shall be governed by and construe\", \"and. Any disputes arising from or in connection with these terms shall be subject to the exclusive jurisdiction of the courts in Switzerland. Please read these terms of use carefully before using our paid API subscription. If you have any questions or concerns, please contact us at info@open-meteo.com . Free / Open-Access API Standard API Professional API Enterprise Commercial use ❌ ✅ ✅ ✅ \", \"e 6 6463 Bürglen (UR) Switzerland CEO: Patrick Zippenfenig VAT CHE 332.429.722 MWST Contact: info@open-meteo.com Open-Meteo Features Pricing About us & Contact Licence Terms & Privacy Weather APIs Weather Forecast API Historical Weather API ECMWF API GFS & RRFS Forecast API Météo-France API DWD ICON API GEM API JMA API Met Norway API Other APIs Ensemble API Climate Change API Marine W\"], \"licence_links\": [\"#terms\", \"/en/licence\", \"/en/terms\", \"https://github.com/open-meteo/open-meteo-website/commits/main/src/routes/en/terms/%2Bpage.svelte\", \"https://open-meteo.com/en/terms\", \"https://wiki.creativecommons.org/wiki/NonCommercial_interpretation\"]}"
+    }
+   ]
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "type": "text",
+     "text": "Profiling is complete, so I'm submitting the record. The licence page gives CC BY 4.0 for API data. The Terms page limits the free API to non-commercial use, which conflicts with the register's \"production\" approval."
+    },
+    {
+     "type": "tool_use",
+     "id": "toolu_702739be5e8f45e0ab763179",
+     "name": "submit_catalog_record",
+     "input": {
+      "source_id": "api.open_meteo_archive",
+      "kind": "public_api",
+      "title": "Open-Meteo Historical Weather API (reanalysis)",
+      "location": "https://archive-api.open-meteo.com/v1/archive",
+      "status": "active",
+      "summary": "Open-Meteo's historical weather API returns gridded reanalysis weather for any latitude/longitude, as hourly or daily variables. The daily variable temperature_2m_max (°C) answers need N3 (daily maximum temperature). It answered for both ends of the needed windows (2023-06-01..03 and 2026-03-29..31) with Milan coordinates and timezone Europe/Rome. The free tier is licensed non-commercial only, while the register approves 'production' use, so this needs Legal review before the shop uses it.",
+      "schema": {
+       "documented": "structured",
+       "fields": [
+        {
+         "name": "daily.time",
+         "type": "string (ISO 8601 date)",
+         "unit": null,
+         "description": "Local calendar date in the requested timezone",
+         "pii": false
+        },
+        {
+         "name": "daily.temperature_2m_max",
+         "type": "number",
+         "unit": "°C",
+         "description": "Daily maximum air temperature at 2 m (reanalysis grid cell)",
+         "pii": false
+        },
+        {
+         "name": "hourly.time",
+         "type": "string (ISO 8601 datetime)",
+         "unit": null,
+         "description": "Hourly timestamps. Returned only because the register default_query adds hourly variables to every call.",
+         "pii": false
+        },
+        {
+         "name": "hourly.temperature_2m",
+         "type": "number",
+         "unit": "°C",
+         "description": "Hourly 2 m air temperature",
+         "pii": false
+        },
+        {
+         "name": "hourly.shortwave_radiation",
+         "type": "number",
+         "unit": "W/m²",
+         "description": "Hourly shortwave radiation",
+         "pii": false
+        },
+        {
+         "name": "latitude / longitude",
+         "type": "number",
+         "unit": "degrees",
+         "description": "Centre of the grid cell actually used, not the requested point",
+         "pii": false
+        },
+        {
+         "name": "elevation",
+         "type": "number",
+         "unit": "m",
+         "description": "Grid cell elevation",
+         "pii": false
+        },
+        {
+         "name": "utc_offset_seconds / timezone / timezone_abbreviation",
+         "type": "number/string",
+         "unit": null,
+         "description": "Timezone metadata of the response",
+         "pii": false
+        }
+       ],
+       "field_count": null,
+       "notes": "Units come with each response (daily_units, hourly_units). The probes returned one numeric value per day with no missing values in the first three values shown, but only 3 days per end were checked. The full daily variable list was not read from docs_url."
+      },
+      "temporal": {
+       "start": null,
+       "end": null,
+       "open_ended": null,
+       "grain": "daily",
+       "refresh_cadence": null,
+       "metadata_last_updated": "Licence page Last-Modified header: Wed, 02 Dec 2026 12:32:14 GMT. Terms page: Wed, 02 Dec 2026 14:35:36 GMT."
+      },
+      "spatial": {
+       "coverage": [
+        "IT"
+       ],
+       "code_system": "coordinates (decimal-degree latitude/longitude; the API snaps to a grid cell)",
+       "notes": "Global API. No source names the shop's city, so the probes used Milan (45.46, 9.19) as an ASSUMPTION for northern Italy. The API returned grid centre 45.448154, 9.169279 at 138 m elevation. The final coordinates must be a justified choice, and timezone should be Europe/Rome (register default is UTC)."
+      },
+      "ownership": {
+       "owner": "Open-Meteo (Patrick Zippenfenig, Bürglen UR, Switzerland)",
+       "steward": null,
+       "publisher": "Open-Meteo.com; upstream reanalysis credited to Copernicus Climate Change Service (C3S) among other providers"
+      },
+      "licence": {
+       "name": "CC BY 4.0 (API data); free API access restricted to non-commercial use",
+       "url": "https://open-meteo.com/en/licence",
+       "commercial_use": "no",
+       "mixed_sources": true,
+       "attribution_text": "Weather data by Open-Meteo.com, with a link next to any place the data is displayed. The licence page also requires a link to the licence and a statement of any changes.",
+       "agreement_status": "Register: not_required_open_data, approved purposes prototyping and production. Terms page: the free API is for non-commercial use only. Commercial use needs a paid subscription (Standard, Professional or Enterprise). A gelato shop is a commercial entity, so production use likely needs a paid plan. Legal should confirm.",
+       "evidence": "probe_url https://open-meteo.com/en/licence says 'API data are offered under Attribution 4.0 International (CC BY 4.0)', and lists upstream sources with different licences (CC-BY, CC-BY-SA, C3S licence and others). probe_url https://open-meteo.com/en/terms says 'You may only use the free API services for non-commercial purposes', gives 'Commercial products or promotional activities' as a commercial example, and has a plan table with Commercial use ❌ for Free / Open-Access and ✅ for paid plans. The terms page was truncated in the probe output, so the exact wording on 'undisclosed research at commercial entities' and pricing was not read in full."
+      },
+      "access": {
+       "method": "rest_api",
+       "auth_required": false,
+       "request_process": "Free tier needs no key. Limits: under 10,000 calls/day, 5,000/hour, 600/minute, per IP and application. Commercial use needs a paid API subscription (see pricing page, not read).",
+       "reachable": true,
+       "approx_size_bytes": 2589,
+       "classification": "public"
+      },
+      "declared_metadata": {
+       "register_agreement_status": "not_required_open_data",
+       "register_approved_purposes": [
+        "prototyping",
+        "production"
+       ],
+       "register_default_query": {
+        "latitude": "45.46",
+        "longitude": "9.19",
+        "start_date": "2014-01-01",
+        "end_date": "2014-01-03",
+        "hourly": "temperature_2m,shortwave_radiation",
+        "timezone": "UTC"
+       },
+       "register_param_notes": "latitude/longitude decimal degrees; start_date/end_date YYYY-MM-DD; hourly or daily variable lists. Keep probe ranges to a few days.",
+       "docs_url": "https://open-meteo.com/en/docs/historical-weather-api",
+       "terms_url": "https://open-meteo.com/en/licence"
+      },
+      "documentation_excerpts": [
+       "API data are offered under Attribution 4.0 International (CC BY 4.0)",
+       "You may only use the free API services for non-commercial purposes.",
+       "Commercial products or promotional activities. [listed as commercial use]",
+       "Commercial use ❌ ✅ ✅ ✅ [columns: Free / Open-Access API, Standard, Professional, Enterprise]",
+       "Weather reanalysis, air quality forecasts and elevation data from Copernicus Climate Change Service C3S",
+       "Open-Meteo assumes no responsibility for any inaccuracies or omissions in the data, their availability... The accuracy and completeness of the data products and their uninterrupted provision are not guaranteed"
+      ],
+      "quality_notes": [
+       "Licence conflict: the register lists approved purposes 'prototyping, production' and agreement 'not_required_open_data'. The provider's Terms page (read 2026-12-02) limits the free API to non-commercial use and puts commercial use on paid plans. The licence page says CC BY 4.0, which on its own allows commercial reuse. Record both. Prototyping is fine, but production use by a commercial shop needs Legal confirmation and probably a paid plan.",
+       "The register default query is hourly with timezone UTC and Milan coordinates, and it is merged into every call. My probes asked for daily=temperature_2m_max, but the requested URLs still carried hourly=temperature_2m,shortwave_radiation, so responses included hourly arrays (72 values per 3 days). A real pipeline should clear or override the hourly parameter.",
+       "Both ends of the needed windows responded with HTTP 200 and daily values. 2023-06-01..03 gave temperature_2m_max 25.3, 25.7, 24.9 °C. 2026-03-29..31 gave 18.2, 19.2, 15.5 °C. Only 3 days per end were probed, so completeness for 2023-06-01..2026-03-31 is not verified and gaps in between are unchecked.",
+       "Data is reanalysis on a grid. The returned grid point differs slightly from the requested coordinates (45.448154, 9.169279 against 45.46, 9.19) at 138 m elevation. It can differ from a station reading at the shop, especially in mountainous or lakeside areas of northern Italy.",
+       "The Italian shop location is not stated by any source, so the coordinates are an assumption.",
+       "The 2026-03-31 value was available when probed on 2026-12-02. That is about 8 months of lag, so the lag observed is no more than that. The minimum lag and the update cadence are not documented in what I read.",
+       "Upstream reanalysis (C3S and others) carries its own licences, so mixed_sources is true. No upstream was read in detail.",
+       "Terms page: the provider gives no warranty on accuracy, completeness or availability."
+      ],
+      "provenance": [
+       {
+        "claim": "Endpoint, register agreement status, approved purposes, default query and terms URL",
+        "evidence": "list_external_register -> api.open_meteo_archive"
+       },
+       {
+        "claim": "Data licence is CC BY 4.0 with attribution link requirement; upstream providers carry other licences",
+        "evidence": "probe_url https://open-meteo.com/en/licence"
+       },
+       {
+        "claim": "Free API is non-commercial only; commercial use needs paid plans; rate limits",
+        "evidence": "probe_url https://open-meteo.com/en/terms"
+       },
+       {
+        "claim": "2023-06-01..03 returned daily temperature_2m_max with °C units, grid point 45.448154/9.169279, elevation 138 m",
+        "evidence": "call_public_api api.open_meteo_archive start_date=2023-06-01 end_date=2023-06-03 daily=temperature_2m_max timezone=Europe/Rome"
+       },
+       {
+        "claim": "2026-03-29..31 returned daily temperature_2m_max, so the end of the recent window is covered",
+        "evidence": "call_public_api api.open_meteo_archive start_date=2026-03-29 end_date=2026-03-31 daily=temperature_2m_max timezone=Europe/Rome"
+       },
+       {
+        "claim": "Hourly variables were still requested because of the register default_query merge",
+        "evidence": "url field in both call_public_api results: ...hourly=temperature_2m,shortwave_radiation...&daily=temperature_2m_max"
+       }
+      ],
+      "unknowns": [
+       "Earliest date the archive covers (only 2023-06-01 and later were probed).",
+       "Latest available date and typical lag behind real time.",
+       "Refresh cadence.",
+       "Which reanalysis model and resolution served these queries (docs_url not read).",
+       "Pricing and terms of the paid commercial plans (pricing page not read).",
+       "Whether Legal has approved production use under the free tier. The register says production is approved, but the provider's terms restrict it.",
+       "The shop's actual city and coordinates.",
+       "Data completeness and missing values across the full windows.",
+       "Whether the Terms page, which was truncated, contains further restrictions."
+      ],
+      "canonical_ref": null,
+      "sample_findings": [
+       "daily.temperature_2m_max: numeric in °C, 3 of 3 values present in each probe (25.3, 25.7, 24.9 for 2023-06-01..03; 18.2, 19.2, 15.5 for 2026-03-29..31). No sentinel values seen, but the sample is tiny.",
+       "daily.time: ISO date strings (YYYY-MM-DD) in the requested timezone Europe/Rome.",
+       "hourly.temperature_2m and hourly.shortwave_radiation: returned only because of the register default query. 72 values per 3-day probe. They are not needed for N3."
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "role": "user",
+   "content": [
+    {
+     "type": "tool_result",
+     "tool_use_id": "toolu_702739be5e8f45e0ab763179",
+     "content": "accepted"
+    }
+   ]
+  }
+ ]
+}

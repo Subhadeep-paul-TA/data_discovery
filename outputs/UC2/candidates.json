@@ -1,0 +1,162 @@
+{
+  "candidates": [
+    {
+      "source_id": "internal.sales.daily_by_product",
+      "kind": "internal",
+      "title": "Daily sales by product (till system)",
+      "location": "azure://valdena-gelato/sales/daily_by_product",
+      "need_ids": [
+        "N1",
+        "N2"
+      ],
+      "target_windows": [
+        "history",
+        "recent"
+      ],
+      "why_relevant": "The only internal daily sales table. It has sale_date, product_code, units_sold and revenue_eur. The catalog gives coverage from 2022-01-01 with no end date, daily refresh, last refreshed 2026-10-14, about 310k rows, no PII, owner Retail Operations (steward named in the catalog). It should cover both windows. It also holds the old (L-suffix) and new product codes seen in the sales rows, which N2 needs for matching.",
+      "found_via": "search_internal_catalog('daily ice cream sales by product'); get_catalog_entry('sales.daily_by_product'); wiki backlink till_migration_2024",
+      "suspected_issues": [
+        "Wiki till_migration_2024 (last edited 2024-03-12): the till was replaced 2024-02-05 to 2024-03-10, with no sales recorded and no rows in this table. These days are missing, not zero. They fall inside the history window.",
+        "Wiki product_codes_2024 (last edited 2024-04-02): product codes changed from 2024-04-01 and codes ending in 'L' were replaced. The product_code series is split across the change, so product-level history is not continuous.",
+        "The catalog does not say whether revenue_eur is net or gross of VAT, and does not define units_sold (scoops, tubs or kg). Both are unknown.",
+        "The catalog does not say whether returns, voids or discounts are included.",
+        "The catalog does not say whether days with no sales are recorded as zero rows or are absent. Closed days versus no-sale days cannot be separated from this table alone.",
+        "The catalog classification is 'confidential'. Access is by request to Retail Operations.",
+        "Catalog temporal_coverage.end is null, so the recent window's completeness and any late loading are unverified."
+      ],
+      "canonical_ref": null
+    },
+    {
+      "source_id": "internal.sales.products",
+      "kind": "internal",
+      "title": "Product list (current codes only)",
+      "location": "azure://valdena-gelato/sales/products",
+      "need_ids": [
+        "N2"
+      ],
+      "target_windows": [
+        "history"
+      ],
+      "why_relevant": "The only product master. It has product_code, product_name and category for about 64 rows, with no PII. Product names are the only route to match old codes to new ones, per the wiki. It is the closest internal source to the N2 mapping, but it is not a mapping.",
+      "found_via": "search_internal_catalog('product code mapping old new 2024'); get_catalog_entry('sales.products'); wiki backlink product_codes_2024",
+      "suspected_issues": [
+        "Wiki product_codes_2024: this table lists only current codes. It has no old L-suffix codes, no old-to-new link and no effective date.",
+        "Wiki product_codes_2024: no mapping table exists, and matching by product name is ambiguous because some names are not unique.",
+        "The catalog says last_refreshed 2025-03-31, and it has no temporal coverage. It may not reflect products added or dropped since then.",
+        "Old codes may be missing from it entirely, so the history-window products cannot be checked against it."
+      ],
+      "canonical_ref": null
+    },
+    {
+      "source_id": "internal.store.calendar",
+      "kind": "internal",
+      "title": "Shop calendar (opening days, closures, local events)",
+      "location": "azure://valdena-gelato/store/calendar",
+      "need_ids": [
+        "N5"
+      ],
+      "target_windows": [
+        "history",
+        "recent"
+      ],
+      "why_relevant": "The only internal source on opening days and local events. It has calendar_date, is_open and event_name, daily grain, coverage from 2022-01-01, weekly refresh (last refreshed 2026-10-10), and no PII. Owner is Store Operations.",
+      "found_via": "search_internal_catalog('shop opening days calendar'); get_catalog_entry('store.calendar')",
+      "suspected_issues": [
+        "No wiki page mentions this table (backlinks are empty), so how is_open and event_name are defined and filled in is undocumented.",
+        "The catalog says about 1,500 rows. Daily coverage from 2022-01-01 to 2026-10 would be about 1,740 days, so dates may be missing. This is an inference from row_count_approx and needs checking.",
+        "It is unknown whether is_open was filled in for the till-replacement gap (2024-02-05 to 2024-03-10).",
+        "Events may only be recorded for some days, and event names may be free text. The location relative to the shop is not in the schema.",
+        "Event effects are confounded with weather and holidays."
+      ],
+      "canonical_ref": null
+    },
+    {
+      "source_id": "api.open_meteo_archive",
+      "kind": "public_api",
+      "title": "Open-Meteo Historical Weather API (reanalysis)",
+      "location": "https://archive-api.open-meteo.com/v1/archive",
+      "need_ids": [
+        "N3"
+      ],
+      "target_windows": [
+        "history",
+        "recent"
+      ],
+      "why_relevant": "The register source for daily maximum temperature (temperature_2m_max). It needs a justified latitude and longitude for northern Italy and timezone Europe/Rome. The register lists agreement_status not_required_open_data and approved purposes prototyping and production. No internal weather table exists.",
+      "found_via": "list_external_register; search_internal_catalog('daily maximum temperature') and ('weather data shop location') found no internal weather source",
+      "suspected_issues": [
+        "Register default_query uses Milan coordinates (45.46, 9.19) and timezone UTC. Both must be overridden, and the chosen coordinates recorded as an assumption because no source names the shop's city.",
+        "The register's default query asks for hourly variables, not daily. The daily variable temperature_2m_max has to be requested instead.",
+        "The data is reanalysis on a grid, so it may differ from a station reading at the shop.",
+        "Archive lag at the latest dates is unknown, so coverage to 2026-03-31 needs checking.",
+        "The terms at https://open-meteo.com/en/licence have not been read yet. Production use should be confirmed against them.",
+        "The register says to keep probe ranges to a few days."
+      ],
+      "canonical_ref": null
+    },
+    {
+      "source_id": "api.nager_public_holidays",
+      "kind": "public_api",
+      "title": "Nager.Date public holidays API",
+      "location": "https://date.nager.at/api/v3/PublicHolidays/{year}/{country}",
+      "need_ids": [
+        "N4"
+      ],
+      "target_windows": [
+        "history",
+        "recent"
+      ],
+      "why_relevant": "The register source for Italian public holidays. Call it once per year for 2023 to 2026 with country=IT. The register lists agreement_status not_required_open_data and approved purposes prototyping and production. No internal holiday table exists.",
+      "found_via": "list_external_register; search_internal_catalog('public holidays Italy calendar') returned only store.calendar",
+      "suspected_issues": [
+        "It covers national holidays only, so local patron-saint days, bridge days (ponti) and school holidays are likely missed. Not yet verified.",
+        "Easter Monday and other movable dates need checking against an official Italian calendar.",
+        "The year is a path parameter, so each year needs its own call.",
+        "Terms at https://github.com/nager/Nager.Date have not been read yet.",
+        "Individual holidays may be flagged as non-global or county-specific."
+      ],
+      "canonical_ref": null
+    }
+  ],
+  "searches_run": [
+    "daily ice cream sales by product",
+    "POS sales export gelato daily",
+    "till transactions receipts line items by SKU",
+    "sales_daily table flavour product code",
+    "gelato sales history 2023 2024 2025 2026",
+    "product code mapping old new 2024",
+    "SKU migration crosswalk gelato",
+    "code change 2024 product master",
+    "product master flavour list legacy code",
+    "wiki product code change cutover date",
+    "daily maximum temperature",
+    "weather data shop location",
+    "public holidays Italy calendar",
+    "shop opening days calendar",
+    "closure days holiday closing shop",
+    "local events festival fair calendar sagra",
+    "staff rota opening schedule",
+    "list_external_register",
+    "holiday calendar table",
+    "festivita calendar shop",
+    "bank holidays flag sales",
+    "temperature history Valdena",
+    "shop city coordinates store location master",
+    "local weather station readings",
+    "opening hours log",
+    "wiki shop closed days events sagra",
+    "closing days holidays wiki"
+  ],
+  "rejected_without_profiling": [
+    {
+      "source_id": "policy.open_data_links",
+      "reason": "This is an open-data policy entry in the register, not a data source. The brief says UC2 has no dataset links. Dataset links are added by the orchestrator at the gate."
+    }
+  ],
+  "unmet_needs": [
+    "N2: No mapping table from old (L-suffix) product codes to new codes exists. Wiki product_codes_2024 says so and that matching can only be done by product name, and some names are not unique. sales.products lists current codes only. The effective date is given as 2024-04-01, but no mapping owner is recorded. The human should confirm whether the shop owner or Retail Operations can supply a code mapping or an old-code product list. No dataset link would fill this gap.",
+    "N3 (location): No internal source names the shop's city or coordinates, so the Open-Meteo location needs a human-confirmed assumption. An optional dataset link could be a regional ARPA station series for the chosen town.",
+    "N4 (local holidays): Neither the Nager.Date register entry nor any internal table covers local patron-saint days. If the shop wants them treated as holidays, the human should supply a municipal holiday link or the dates.",
+    "N5 (events): store.calendar has an event_name column but its completeness is unverified and no documentation exists. If it is sparse, the human could supply a municipal or regional tourism event-calendar link. Past events may no longer be published."
+  ]
+}

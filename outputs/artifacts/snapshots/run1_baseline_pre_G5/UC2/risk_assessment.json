@@ -1,0 +1,218 @@
+{
+  "assessments": [
+    {
+      "source_id": "internal.sales.daily_by_product",
+      "verdict": "feasible_with_conditions",
+      "red_flags": [
+        {
+          "code": "ACC-RESTRICTED",
+          "severity": "major",
+          "evidence": "Rule flag kept: catalog access auth_required=true, classification 'confidential', request_process 'Request to Retail Operations' (get_catalog_entry sales.daily_by_product)."
+        },
+        {
+          "code": "GOV-CATALOG-WIKI-CONFLICT",
+          "severity": "major",
+          "evidence": "Catalog gives continuous daily coverage from 2022-01-01 with no end date. Wiki till_migration_2024 (last edited 2024-03-12) says 'sales.daily_by_product has no rows for those days' (2024-02-05 to 2024-03-10, 35 days) and 'Treat those days as missing, not as zero sales.' The gap falls inside the history window. The wiki is more specific, so it wins."
+        },
+        {
+          "code": "DQ-SEMANTIC-ENCODING",
+          "severity": "major",
+          "evidence": "Wiki product_codes_2024 (edited 2024-04-02): 'Codes ending in \"L\" were replaced by new codes' from 2024-04-01. The meaning of the L suffix is not in the catalog. The 2024-03-11 to 2024-03-31 rows may still carry old codes (inferred, not confirmed)."
+        },
+        {
+          "code": "INT-JOIN-KEY-MISMATCH",
+          "severity": "major",
+          "evidence": "product_code was re-keyed on 2024-04-01. Wiki product_codes_2024: 'No mapping table exists between the old and new codes.' sales.products lists only current codes, so product-level history is split at the change."
+        }
+      ],
+      "dismissed_rule_flags": [],
+      "conditions": [
+        "Request access from Retail Operations (steward Marco Bianchi) and get approval for this analysis, since the table is classified confidential.",
+        "Treat 2024-02-05 to 2024-03-10 as missing, not zero. Exclude those days from model fitting and do not impute zero sales.",
+        "For product-level series, apply the old-to-new code mapping from N2 and split or flag the series at 2024-04-01. Until that mapping exists, use shop-total or category-level daily sales across the break.",
+        "Retail Operations to confirm the definition of units_sold (scoops, tubs or kg), whether revenue_eur includes VAT, whether returns, voids and discounts are included, and whether zero-sale or closed days are stored as zero rows or are absent.",
+        "Check row-level completeness of the recent window (2025-06-01 to 2026-03-31) and look for other gaps after access is granted. Catalog last_refreshed is 2026-10-14, but late loads and restatements are unverified."
+      ],
+      "who_can_resolve": [
+        "Retail Operations (Marco Bianchi)",
+        "Analytics team (completeness profiling)"
+      ],
+      "rationale": "This is the only internal daily sales table and the sole candidate for must need N1. It covers both windows on paper (from 2022-01-01, refreshed 2026-10-14). The blockers are resolvable: an access request, a documented 35-day gap that can be excluded, and a code change that can be handled once a mapping exists. Units and VAT are undefined. The table does not satisfy N2 itself. It is not feasible without the conditions, but nothing here is an unresolvable blocker."
+    },
+    {
+      "source_id": "internal.sales.products",
+      "verdict": "feasible_with_conditions",
+      "red_flags": [
+        {
+          "code": "ACC-RESTRICTED",
+          "severity": "major",
+          "evidence": "Rule flag kept: auth_required=true, process 'Open to analytics roles'. This only needs analytics-role membership, so it is a low-effort condition in practice."
+        },
+        {
+          "code": "INT-JOIN-KEY-MISMATCH",
+          "severity": "major",
+          "evidence": "The table lists current codes only (catalog: 'Current product codes, names and categories'; wiki product_codes_2024: 'sales.products lists only the current codes'). Old L-suffix codes in history-window sales rows have no counterpart, and there is no old-code or effective-date column."
+        },
+        {
+          "code": "FRS-METADATA-DATE-MISLEADING",
+          "severity": "minor",
+          "evidence": "last_refreshed is 2025-03-31, which is before the end of the history window and the whole recent window, and the catalog export on 2026-10-14 still shows it. It is unclear whether products added or dropped later are missing. 'On change' refresh could also mean it was simply not changed."
+        }
+      ],
+      "dismissed_rule_flags": [],
+      "conditions": [
+        "Use this table only as the target-side list for a name-based match. It is not the N2 mapping.",
+        "Retail Operations (Marco Bianchi) should build and sign off an explicit old-to-new code mapping, resolving names that are not unique, and store it as a reviewed table.",
+        "Check that product_name is unique in the current list and that it includes codes sold in the history window that are now discontinued."
+      ],
+      "who_can_resolve": [
+        "Retail Operations (Marco Bianchi)",
+        "Analytics team (name matching)"
+      ],
+      "rationale": "It was proposed for N2 but is not a mapping: no old code column, no link, no effective date. The wiki says matching must be done by name and some names are not unique. It remains useful as the current-code and name reference for a mapping that Retail Operations has to author. I rate it feasible with conditions only as a supporting input, not as an answer to N2. It is small (about 64 rows), internal and role-accessible."
+    },
+    {
+      "source_id": "internal.store.calendar",
+      "verdict": "feasible_with_conditions",
+      "red_flags": [
+        {
+          "code": "ACC-RESTRICTED",
+          "severity": "major",
+          "evidence": "Rule flag kept: auth_required=true, process 'Open to analytics roles'. Role-based and low effort."
+        },
+        {
+          "code": "DQ-UNDOCUMENTED-SCHEMA",
+          "severity": "major",
+          "evidence": "wiki_backlinks is empty and no wiki page documents the table. is_open ('Whether the shop was open') and event_name ('Local event that day, if any') have no stated definition, fill-in process or controlled vocabulary. It is not known whether is_open is populated for the 2024-02-05 to 2024-03-10 till gap."
+        }
+      ],
+      "dismissed_rule_flags": [],
+      "conditions": [
+        "Store Operations (Elena Russo) to define is_open (planned or actual opening, closures, weather or holiday closures) and how event_name is filled in.",
+        "Verify row completeness over both windows. The catalog gives about 1,500 rows, but daily coverage from 2022-01-01 to 2026-10-10 implies about 1,744 days, so up to about 240 days may be missing. Confirm the latest calendar_date.",
+        "Confirm what is_open holds for 2024-02-05 to 2024-03-10. A shop that was open but had no recorded sales must not be read as closed.",
+        "Normalise event_name (free text, probably sparse) into a usable feature, and confirm that null means 'no event' rather than unknown."
+      ],
+      "who_can_resolve": [
+        "Store Operations (Elena Russo)",
+        "Analytics team"
+      ],
+      "rationale": "It is the only internal source for opening days and local events (N5, a should need). It claims to cover both windows with weekly refresh (last refreshed 2026-10-10). The record is entirely catalog-based, so the row-count shortfall and undefined fields need confirming before use. N5 is not a must need, so these gaps do not block the use case."
+    },
+    {
+      "source_id": "api.open_meteo_archive",
+      "verdict": "feasible_with_conditions",
+      "red_flags": [
+        {
+          "code": "LIC-NONCOMMERCIAL",
+          "severity": "blocker",
+          "evidence": "Rule flag kept. Terms page (https://open-meteo.com/en/terms): 'You may only use the free API services for non-commercial purposes', with 'Commercial products or promotional activities' listed as commercial use, and Commercial use ❌ for Free and ✅ for paid plans. This is resolvable with a paid subscription, which is why the verdict is not 'not_feasible'."
+        },
+        {
+          "code": "LIC-MIXED",
+          "severity": "major",
+          "evidence": "Rule flag kept. The licence page lists upstream sources with different licences (CC-BY, CC-BY-SA, C3S and others) beneath the CC BY 4.0 API data licence."
+        },
+        {
+          "code": "GOV-CATALOG-WIKI-CONFLICT",
+          "severity": "major",
+          "evidence": "The client register says agreement_status 'not_required_open_data' and approved purposes 'prototyping, production'. The provider's own terms restrict the free tier to non-commercial use. The more specific provider terms were read 2026-12-02 and take precedence. The register entry is undated."
+        },
+        {
+          "code": "COV-GEO-MISMATCH",
+          "severity": "major",
+          "evidence": "No source names the shop's city. The probes used Milan (45.46, 9.19) as an assumption. The API returned grid-cell centre 45.448154, 9.169279 at 138 m, so reanalysis can differ from the shop's real conditions in lake or mountain areas of northern Italy."
+        },
+        {
+          "code": "FRS-METADATA-DATE-MISLEADING",
+          "severity": "minor",
+          "evidence": "The Last-Modified headers (Wed 02 Dec 2026) describe the licence and terms pages, not the data period. Actual data lag is only evidenced by 2026-03-31 being available on 2026-12-02. No earliest or latest dates or refresh cadence are documented."
+        }
+      ],
+      "dismissed_rule_flags": [],
+      "conditions": [
+        "Legal to confirm that production use by a commercial shop needs a paid Open-Meteo plan (Standard or above), and the shop to buy it. The free tier is fine only for prototyping.",
+        "The shop (Valdena) to give the real shop location so that coordinates can be justified. Use timezone Europe/Rome.",
+        "Clear the register's default hourly parameter and request daily=temperature_2m_max only. The default query otherwise merges in hourly UTC variables.",
+        "Include the required attribution ('Weather data by Open-Meteo.com' with a link) and the licence link and a statement of changes.",
+        "Verify completeness of daily values across 2023-06-01 to 2026-03-31. Only 3 days at each end were probed.",
+        "Optionally compare reanalysis with a nearby station if one can be found, because the data is a grid product and the provider gives no warranty on accuracy."
+      ],
+      "who_can_resolve": [
+        "Legal",
+        "Valdena Gelato Shop (shop location, plan purchase)",
+        "Analytics team (query configuration, completeness check)"
+      ],
+      "rationale": "It is the only candidate for must need N3. It answered with daily maximum temperature (°C) at both ends of the windows. The licence is a blocker as written: the free tier is non-commercial only. A paid plan fixes that, so it is a condition and not a reason to reject. The shop location is unknown and the register's 'production' approval conflicts with the provider's terms."
+    },
+    {
+      "source_id": "api.nager_public_holidays",
+      "verdict": "feasible_with_conditions",
+      "red_flags": [
+        {
+          "code": "LIC-ATTRIBUTION",
+          "severity": "minor",
+          "evidence": "The MIT licence at https://github.com/nager/Nager.Date/blob/main/LICENSE requires the notice 'Copyright (c) 2016 nager.at' and the permission notice to be included in copies or substantial portions."
+        }
+      ],
+      "dismissed_rule_flags": [],
+      "conditions": [
+        "Legal to confirm that the MIT licence, which covers the repository software, also covers the hosted API's data for commercial use. The hosted terms page at nagerholidays.com was refused (DOMAIN_NOT_ALLOWLISTED), so commercial_use stays unknown.",
+        "Fetch all four years (2023 to 2026, country=IT), then check the full lists against an official Italian calendar. Only the first three records per year were visible, and 2026 has 14 records against 13 in other years, for a reason not established.",
+        "Do not use the 'fixed' flag. It is false even for New Year's Day.",
+        "Pin or monitor the /api/v3/ endpoint, because the README now shows /api/v4/. Alternatively store the extracted holidays as a static table.",
+        "Note that national holidays only are covered (global=true, counties=null). Local patron-saint days, ponti and school holidays are not in the visible output, and local events can come from internal.store.calendar."
+      ],
+      "who_can_resolve": [
+        "Legal (licence for hosted data)",
+        "Analytics team (full check against official calendar, v3 or v4 choice)"
+      ],
+      "rationale": "It meets N4 (a should need) for both windows. It returned HTTP 200 for each year, daily grain, ISO country code IT and no credentials. The Easter dates checked out. The licence is permissive MIT but its application to the hosted data is not documented. The remaining gaps are minor: unchecked holiday list, endpoint version and national-only scope."
+    }
+  ],
+  "need_coverage": [
+    {
+      "need_id": "N1",
+      "status": "met_with_conditions",
+      "best_sources": [
+        "internal.sales.daily_by_product"
+      ],
+      "gap": "Access must be requested from Retail Operations, 2024-02-05 to 2024-03-10 is missing (not zero), and units_sold, VAT and zero-day handling are undefined."
+    },
+    {
+      "need_id": "N2",
+      "status": "partially_met",
+      "best_sources": [
+        "internal.sales.products",
+        "internal.sales.daily_by_product"
+      ],
+      "gap": "No old-to-new code mapping exists. sales.products has current codes only and name-matching is ambiguous. Retail Operations must author and sign off a mapping, or the analysis falls back to shop-total or category level across the 2024-04-01 break."
+    },
+    {
+      "need_id": "N3",
+      "status": "met_with_conditions",
+      "best_sources": [
+        "api.open_meteo_archive"
+      ],
+      "gap": "Production use needs a paid Open-Meteo plan and Legal confirmation. The shop location is unknown (Milan assumed), and completeness over the full windows is unverified."
+    },
+    {
+      "need_id": "N4",
+      "status": "met_with_conditions",
+      "best_sources": [
+        "api.nager_public_holidays"
+      ],
+      "gap": "National holidays only. The full list needs checking against an official calendar, and the licence for the hosted data needs Legal confirmation."
+    },
+    {
+      "need_id": "N5",
+      "status": "partially_met",
+      "best_sources": [
+        "internal.store.calendar"
+      ],
+      "gap": "Undocumented fields, about 1,500 rows against about 1,744 expected days, and unknown values for the 2024 till gap. Completeness and definitions are unverified."
+    }
+  ],
+  "overall_verdict": "feasible_with_conditions",
+  "overall_rationale": "The four must needs (N1, N2, N3) do not all reach 'met'. N1 (internal.sales.daily_by_product) and N3 (api.open_meteo_archive) are met only with conditions: an access request and handling of the 35-day gap for N1, and a paid commercial plan plus Legal confirmation for N3. N2 is the weakest: no mapping table exists and sales.products holds current codes only. I rate it partially met, because Retail Operations can build a name-based mapping, but if they cannot the analysis must drop to shop-total or category level across 2024-04-01. I did not call N2 unmet, since the owner can resolve it within the project. The two should needs, N4 and N5, have fixable gaps and do not affect the overall verdict."
+}

@@ -1,0 +1,134 @@
+{
+  "source_id": "internal.sales.products",
+  "kind": "internal",
+  "title": "Product list (current codes only)",
+  "location": "azure://valdena-gelato/sales/products",
+  "status": "active",
+  "summary": "Static product master for the Valdena Gelato shop with about 64 rows and three columns: product_code, product_name and category. The catalog says it holds current product codes only. The wiki confirms it has no old L-suffix codes, no old-to-new link and no effective date. It is therefore not the N2 code mapping. At best it is the target-side list that a name-based match could use. It has no temporal coverage and was last refreshed 2025-03-31.",
+  "schema": {
+    "documented": "structured",
+    "fields": [
+      {
+        "name": "product_code",
+        "type": "string",
+        "unit": null,
+        "description": "Current product code",
+        "pii": false
+      },
+      {
+        "name": "product_name",
+        "type": "string",
+        "unit": null,
+        "description": "Product name",
+        "pii": false
+      },
+      {
+        "name": "category",
+        "type": "string",
+        "unit": null,
+        "description": "Product category",
+        "pii": false
+      }
+    ],
+    "field_count": 3,
+    "notes": "Catalog columns only. No column for an old code, a replacement code or an effective date. The table was not queried, so uniqueness of product_name and the real set of codes are unchecked."
+  },
+  "temporal": {
+    "start": null,
+    "end": null,
+    "open_ended": null,
+    "grain": "static",
+    "refresh_cadence": "on change",
+    "metadata_last_updated": "2025-03-31"
+  },
+  "spatial": {
+    "coverage": [],
+    "code_system": null,
+    "notes": "No geography field or coverage is declared. The client is a shop in northern Italy, but the source states no spatial scope."
+  },
+  "ownership": {
+    "owner": "Retail Operations",
+    "steward": "Marco Bianchi",
+    "publisher": null
+  },
+  "licence": {
+    "name": "internal",
+    "url": null,
+    "commercial_use": "not_applicable",
+    "mixed_sources": false,
+    "attribution_text": null,
+    "agreement_status": null,
+    "evidence": "Internal source. The catalog entry sales.products has classification 'internal'. No separate licence text was found."
+  },
+  "access": {
+    "method": "warehouse_sql",
+    "auth_required": true,
+    "request_process": "Open to analytics roles",
+    "reachable": true,
+    "approx_size_bytes": null,
+    "classification": "internal"
+  },
+  "declared_metadata": {
+    "contains_pii": false,
+    "classification": "internal",
+    "grain": "static",
+    "temporal_coverage": {
+      "start": null,
+      "end": null
+    },
+    "refresh_cadence": "on change",
+    "last_refreshed": "2025-03-31",
+    "row_count_approx": 64,
+    "status": "active",
+    "domain": "Retail"
+  },
+  "documentation_excerpts": [
+    "Wiki product_codes_2024 (last_edited 2024-04-02): \"From 2024-04-01, product codes changed. Codes ending in \\\"L\\\" were replaced by new codes.\"",
+    "Wiki product_codes_2024: \"No mapping table exists between the old and new codes.\"",
+    "Wiki product_codes_2024: \"Old and new codes can only be matched by product name, and some names are not unique.\"",
+    "Wiki product_codes_2024: \"`sales.products` lists only the current codes.\"",
+    "Catalog sales.products description: \"Current product codes, names and categories.\""
+  ],
+  "quality_notes": [
+    "The catalog and wiki do not contradict each other, but the catalog never mentions the 2024 code change or the missing mapping. The wiki states both. The catalog description 'Current product codes' matches the wiki statement that only current codes are listed.",
+    "The wiki was last edited 2024-04-02 and the catalog last_refreshed is 2025-03-31, so the wiki is older than the last table refresh. The wiki's 'no mapping table exists' is unconfirmed for the period after 2024-04-02. No other wiki page or catalog entry was found in the backlinks list.",
+    "The table has no old-code column and no effective date, so it cannot map history-window (2023-06-01 to 2025-05-31) codes to current ones. Any mapping would need product-name matching, which the wiki says is ambiguous because some names are not unique.",
+    "Last refresh 2025-03-31 is before the end of the history window (2025-05-31) and before the whole recent window (2025-06-01 to 2026-03-31). Products added or dropped after that date may be missing. The catalog was exported 2026-10-14 and still shows the same last_refreshed date.",
+    "The table has no temporal coverage, so it cannot show which codes were live in a given period.",
+    "Fit for N2: partial at best. It supplies current codes, names and categories, but is not the old-to-new mapping."
+  ],
+  "provenance": [
+    {
+      "claim": "Schema, owner, steward, status, classification, PII flag, grain, refresh cadence, last_refreshed, location, access method and row count come from the catalog entry",
+      "evidence": "get_catalog_entry('internal.sales.products')"
+    },
+    {
+      "claim": "The table lists only current codes. No mapping exists. Matching by name is ambiguous. The code change took effect 2024-04-01",
+      "evidence": "read_wiki_page('product_codes_2024'), last_edited 2024-04-02"
+    },
+    {
+      "claim": "Only one wiki page links to this entry",
+      "evidence": "get_catalog_entry('internal.sales.products') field wiki_backlinks = ['product_codes_2024']"
+    },
+    {
+      "claim": "Catalog was exported 2026-10-14 and still shows last_refreshed 2025-03-31",
+      "evidence": "get_catalog_entry('internal.sales.products') field catalog_exported_at and entry.last_refreshed"
+    },
+    {
+      "claim": "Access is role-based and open to analytics roles",
+      "evidence": "get_catalog_entry('internal.sales.products') field access.request_process"
+    }
+  ],
+  "unknowns": [
+    "Whether any mapping of old to new codes exists elsewhere, for example in sales transactions, a spreadsheet or a wiki page not linked to this entry",
+    "Whether product_name is unique in the current table, and how many names are ambiguous",
+    "Whether the table changed after 2025-03-31, or whether it has been refreshed since despite the catalog date",
+    "Whether the table contains codes sold in the history window that are now discontinued",
+    "Effective dates of the current codes",
+    "Geographic scope of the product list",
+    "Exact data size in bytes",
+    "The table was not queried, only its catalog metadata and wiki page were read, so row-level quality is unverified"
+  ],
+  "canonical_ref": null,
+  "sample_findings": []
+}

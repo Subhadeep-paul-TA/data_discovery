@@ -1,0 +1,190 @@
+{
+  "source_id": "api.nager_public_holidays",
+  "kind": "public_api",
+  "title": "Nager.Date public holidays API",
+  "location": "https://date.nager.at/api/v3/PublicHolidays/{year}/{country}",
+  "status": "active",
+  "summary": "Public REST API returning the list of national public holidays for one country and one calendar year (one JSON record per holiday, daily grain). Probed for country=IT for 2023, 2024, 2025 and 2026: all returned HTTP 200 with 13 (2023-2025) or 14 (2026) records dated 1 January to 26 December. It covers both UC2 windows (history 2023-06-01 to 2025-05-31 and recent 2025-06-01 to 2026-03-31) for need N4, but each year needs its own call. Only the first three records per year were visible in the probe output, so the full holiday list was not checked.",
+  "schema": {
+    "documented": "structured",
+    "fields": [
+      {
+        "name": "date",
+        "type": "string (YYYY-MM-DD)",
+        "unit": null,
+        "description": "Date of the holiday",
+        "pii": false
+      },
+      {
+        "name": "localName",
+        "type": "string",
+        "unit": null,
+        "description": "Holiday name in Italian (e.g. Capodanno, Epifania, Pasqua)",
+        "pii": false
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "unit": null,
+        "description": "Holiday name in English",
+        "pii": false
+      },
+      {
+        "name": "countryCode",
+        "type": "string",
+        "unit": null,
+        "description": "ISO 3166-1 alpha-2 country code (IT)",
+        "pii": false
+      },
+      {
+        "name": "fixed",
+        "type": "boolean",
+        "unit": null,
+        "description": "Flag as returned; see quality_notes, it is false even for New Year's Day",
+        "pii": false
+      },
+      {
+        "name": "global",
+        "type": "boolean",
+        "unit": null,
+        "description": "true = nationwide; false would indicate a regional holiday",
+        "pii": false
+      },
+      {
+        "name": "counties",
+        "type": "array|null",
+        "unit": null,
+        "description": "Regional subdivisions the holiday applies to; null in all visible records",
+        "pii": false
+      },
+      {
+        "name": "launchYear",
+        "type": "integer|null",
+        "unit": null,
+        "description": "Year the holiday was introduced; null in all visible records",
+        "pii": false
+      },
+      {
+        "name": "types",
+        "type": "array of string",
+        "unit": null,
+        "description": "Holiday type, e.g. [\"Public\"]",
+        "pii": false
+      }
+    ],
+    "field_count": 9,
+    "notes": "Field names and types come from the shape of the probe responses (call_public_api, 2023-2026, IT). The docs page https://date.nager.at/Api redirected to nagerholidays.com, which is not on the allowlist, so the provider's own schema documentation was not read."
+  },
+  "temporal": {
+    "start": "2023-01-01",
+    "end": null,
+    "open_ended": true,
+    "grain": "daily",
+    "refresh_cadence": null,
+    "metadata_last_updated": null
+  },
+  "spatial": {
+    "coverage": [
+      "IT"
+    ],
+    "code_system": "ISO 3166-1 alpha-2 (countryCode); regional subdivisions in 'counties' (null in all visible Italian records)",
+    "notes": "National level only in the visible records (global=true, counties=null). Local patron-saint days, bridge days (ponti) and school holidays are not evidenced in the output."
+  },
+  "ownership": {
+    "owner": "nager.at (Nager.Date project, copyright holder per LICENSE)",
+    "steward": null,
+    "publisher": "nager/Nager.Date on GitHub; hosted API at date.nager.at"
+  },
+  "licence": {
+    "name": "MIT",
+    "url": "https://github.com/nager/Nager.Date/blob/main/LICENSE",
+    "commercial_use": "unknown",
+    "mixed_sources": null,
+    "attribution_text": "The MIT notice 'Copyright (c) 2016 nager.at' and the permission notice must be included in copies or substantial portions of the Software.",
+    "agreement_status": "not_required_open_data (client register; approved purposes: prototyping, production)",
+    "evidence": "MIT licence read at https://github.com/nager/Nager.Date/blob/main/LICENSE (probe_url) and shown in the repository sidebar; the register's terms_url is the repository page. The MIT text covers 'the Software' (the code). No separate statement of terms for the hosted API or the holiday data itself was read, so commercial_use is left unknown. The hosted terms page at nagerholidays.com was refused (DOMAIN_NOT_ALLOWLISTED)."
+  },
+  "access": {
+    "method": "rest_api",
+    "auth_required": false,
+    "request_process": "GET https://date.nager.at/api/v3/PublicHolidays/{year}/{country} with year=2023..2026 and country=IT; no credentials were needed in the probes. The README says the self-hosted Docker container and NuGet package need a LICENSE_KEY; the hosted REST API is described as needing none ('License key: No').",
+    "reachable": true,
+    "approx_size_bytes": 2503,
+    "classification": "public"
+  },
+  "declared_metadata": {
+    "register_agreement_status": "not_required_open_data",
+    "register_approved_purposes": [
+      "prototyping",
+      "production"
+    ],
+    "register_docs_url": "https://date.nager.at/Api",
+    "register_terms_url": "https://github.com/nager/Nager.Date",
+    "register_param_notes": "country is ISO 3166-1 alpha-2 (PT, GB, FR, ...).",
+    "github_license_label": "MIT license"
+  },
+  "documentation_excerpts": [
+    "README: \"Easily access public holidays for 200+ countries via .NET, REST API, Docker, or NuGet for online and offline use.\"",
+    "README: \"REST API | nagerholidays.com | Internet required: Yes | License key: No\"",
+    "README: \"docker run -p 8080:8080 -e LICENSE_KEY=YOUR_LICENSE_KEY nager/nager-date\"",
+    "README: \"curl http://localhost/api/v4/Holidays/US/2026\"",
+    "LICENSE: \"The MIT License (MIT) Copyright (c) 2016 nager.at\"",
+    "LICENSE: \"THE SOFTWARE IS PROVIDED \\\"AS IS\\\", WITHOUT WARRANTY OF ANY KIND\""
+  ],
+  "quality_notes": [
+    "Probes returned 13 records for 2023, 2024 and 2025 and 14 for 2026. The cause of the extra 2026 record was not established, because only the first three records per year were visible. Dates alone do not show whether it is a new national holiday or something else.",
+    "The 'fixed' flag is false for New Year's Day and Epiphany in every probed year, although these fall on the same date each year. Do not use 'fixed' to tell fixed from movable holidays.",
+    "Easter Sunday (Pasqua) dates match 2023-04-09, 2024-03-31, 2025-04-20 and 2026-04-05. Easter Monday and the other holidays were not visible in the truncated output, and no check against an official Italian calendar was made.",
+    "The visible records have global=true, counties=null and types=[\"Public\"]. Whether any non-global or county-specific records exist could not be seen. Local patron-saint days, ponti and school holidays are not shown by anything read, so N4 will probably cover national holidays only.",
+    "The year is a path parameter, so four calls are needed for 2023-2026 (one per year, country=IT). The probes were all HTTP 200 (not truncated).",
+    "The register and probes use the /api/v3/ path, while the current README examples show /api/v4/Holidays/{country}/{year}. Whether v3 is deprecated or will be removed was not established.",
+    "The provider's docs page https://date.nager.at/Api redirected to host nagerholidays.com, which is not allowlisted (DOMAIN_NOT_ALLOWLISTED). Schema and terms for the hosted API could not be read from the provider's site, and no other route was tried.",
+    "The MIT licence found applies to the repository software. The register says no agreement is needed and production is approved. The licence for the hosted API's data was not found in what was read."
+  ],
+  "provenance": [
+    {
+      "claim": "Register entry: endpoint template, agreement_status not_required_open_data, approved purposes prototyping and production, terms_url, docs_url",
+      "evidence": "list_external_register (id api.nager_public_holidays)"
+    },
+    {
+      "claim": "API responds with 200 and 13 records for 2023 (2023-01-01 to 2023-12-26) with the listed fields",
+      "evidence": "call_public_api api.nager_public_holidays year=2023 country=IT"
+    },
+    {
+      "claim": "API responds for 2026 with 14 records (2026-01-01 to 2026-12-26), 2503 bytes",
+      "evidence": "call_public_api api.nager_public_holidays year=2026 country=IT"
+    },
+    {
+      "claim": "2024 and 2025 return 13 records each, with Easter Sunday on 2024-03-31 and 2025-04-20",
+      "evidence": "call_public_api api.nager_public_holidays year=2024 and year=2025 country=IT"
+    },
+    {
+      "claim": "Licence is MIT, Copyright (c) 2016 nager.at",
+      "evidence": "probe_url https://github.com/nager/Nager.Date/blob/main/LICENSE"
+    },
+    {
+      "claim": "Hosting variants, licence-key requirement for Docker/NuGet, and v4 URL in README examples; MIT badge; 1.4k stars",
+      "evidence": "probe_url https://github.com/nager/Nager.Date"
+    },
+    {
+      "claim": "Docs page refused: redirected host nagerholidays.com is not allowlisted",
+      "evidence": "probe_url https://date.nager.at/Api returned DOMAIN_NOT_ALLOWLISTED"
+    }
+  ],
+  "unknowns": [
+    "Full list of holidays per year (only the first three records were visible), including whether Easter Monday, 25 April, 1 May, 2 June, 15 August, 1 November, 8 December, 25 and 26 December are present",
+    "Why 2026 has 14 records and 2023-2025 have 13",
+    "Whether any record is non-global or has counties set",
+    "Provider's own schema documentation and data-source or accuracy statement (docs host refused)",
+    "Whether the licence covers the hosted API's data and commercial use",
+    "Refresh cadence, how far back or ahead the API goes, and service-level or rate-limit terms",
+    "Whether the v3 endpoint will be retired in favour of v4",
+    "Whether local holidays, ponti and school holidays are available from any source (not in this API's visible output)",
+    "Date the data was last updated"
+  ],
+  "canonical_ref": null,
+  "sample_findings": [
+    "Not a file sample: only API probes were made. Visible columns: date (ISO YYYY-MM-DD), localName, name, countryCode (IT), fixed (false in all visible records, including New Year's Day), global (true), counties (null), launchYear (null), types ([\"Public\"]).",
+    "Per-year probes: 13 records in 2023, 2024 and 2025; 14 in 2026; dates run 1 January to 26 December each year."
+  ]
+}

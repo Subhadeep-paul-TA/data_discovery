@@ -1,0 +1,156 @@
+{
+  "source_id": "internal.sales.daily_by_product",
+  "kind": "internal",
+  "title": "Daily sales by product (till system)",
+  "location": "azure://valdena-gelato/sales/daily_by_product",
+  "status": "active",
+  "summary": "Internal till-system table with units sold and revenue in euros per product per day, with about 310k rows. The catalog gives coverage from 2022-01-01 with no end date, a daily refresh and a last refresh of 2026-10-14. That would cover both use-case windows. Wiki pages say there are no rows for 2024-02-05 to 2024-03-10 (till replacement), and product codes changed from 2024-04-01 with no old-to-new mapping table. So product-level history is not continuous. The data has no location column, and the catalog is silent on VAT, the unit definition, returns/discounts and zero-sale days.",
+  "schema": {
+    "documented": "structured",
+    "fields": [
+      {
+        "name": "sale_date",
+        "type": "date",
+        "unit": null,
+        "description": "Day of sale",
+        "pii": false
+      },
+      {
+        "name": "product_code",
+        "type": "string",
+        "unit": null,
+        "description": "Product code, see the product list",
+        "pii": false
+      },
+      {
+        "name": "units_sold",
+        "type": "integer",
+        "unit": "unknown (scoops, tubs or kg not defined)",
+        "description": "Units sold that day",
+        "pii": false
+      },
+      {
+        "name": "revenue_eur",
+        "type": "numeric",
+        "unit": "EUR",
+        "description": "Revenue in euros that day",
+        "pii": false
+      }
+    ],
+    "field_count": 4,
+    "notes": "Types and descriptions come from the catalog entry. The catalog does not say whether revenue_eur is net or gross of VAT, what a 'unit' is, or whether returns, voids or discounts are included. The product_code description points to a product list (sales.products), which per wiki product_codes_2024 holds current codes only. No row-level sample was taken: warehouse_sql access is by request and no sampling tool applies to this store."
+  },
+  "temporal": {
+    "start": "2022-01-01",
+    "end": null,
+    "open_ended": true,
+    "grain": "daily",
+    "refresh_cadence": "daily",
+    "metadata_last_updated": "2026-10-14 (catalog last_refreshed; catalog exported 2026-10-14T06:00:00Z)"
+  },
+  "spatial": {
+    "coverage": [
+      "IT"
+    ],
+    "code_system": null,
+    "notes": "No geography column in the schema. The table appears to be a single shop's till data. 'Northern Italy' comes from the use-case spec, not from the catalog. Whether the table covers one shop or several is not stated."
+  },
+  "ownership": {
+    "owner": "Retail Operations",
+    "steward": "Marco Bianchi",
+    "publisher": null
+  },
+  "licence": {
+    "name": "internal",
+    "url": null,
+    "commercial_use": "not_applicable",
+    "mixed_sources": false,
+    "attribution_text": null,
+    "agreement_status": null,
+    "evidence": "Internal source. The catalog entry (get_catalog_entry sales.daily_by_product) gives classification 'confidential' and no separate licence."
+  },
+  "access": {
+    "method": "warehouse_sql",
+    "auth_required": true,
+    "request_process": "Request to Retail Operations",
+    "reachable": true,
+    "approx_size_bytes": null,
+    "classification": "confidential"
+  },
+  "declared_metadata": {
+    "contains_pii": false,
+    "classification": "confidential",
+    "domain": "Retail",
+    "grain": "daily",
+    "refresh_cadence": "daily",
+    "last_refreshed": "2026-10-14",
+    "temporal_coverage": {
+      "start": "2022-01-01",
+      "end": null
+    },
+    "row_count_approx": 310000,
+    "status": "active"
+  },
+  "documentation_excerpts": [
+    "till_migration_2024 (last edited 2024-03-12): \"The till system was replaced between 2024-02-05 and 2024-03-10.\"",
+    "till_migration_2024: \"No sales were recorded in that period. Treat those days as missing, not as zero sales.\"",
+    "till_migration_2024: \"`sales.daily_by_product` has no rows for those days.\"",
+    "product_codes_2024 (last edited 2024-04-02): \"From 2024-04-01, product codes changed. Codes ending in \\\"L\\\" were replaced by new codes.\"",
+    "product_codes_2024: \"No mapping table exists between the old and new codes.\"",
+    "product_codes_2024: \"Old and new codes can only be matched by product name, and some names are not unique.\"",
+    "product_codes_2024: \"`sales.products` lists only the current codes.\""
+  ],
+  "quality_notes": [
+    "Gap inside the history window: wiki till_migration_2024 (edited 2024-03-12) says there are no rows for 2024-02-05 to 2024-03-10 (35 days). They are missing, not zero. The catalog says nothing about this and still gives continuous 'daily' coverage from 2022-01-01. Documentation is more specific than the catalog.",
+    "Product code break: wiki product_codes_2024 (edited 2024-04-02) says codes changed from 2024-04-01 and old 'L'-suffix codes were replaced. The catalog describes product_code only as 'see the product list' and does not mention the change. Product-level series are split at 2024-04-01.",
+    "N2 is not met by this table. It holds the codes on both sides of the change but not a mapping. The wiki says no mapping table exists and sales.products lists current codes only. Matching would need product names, which are not unique for some products. The candidate's claim that old and new codes are 'seen in the sales rows' was not checked in this profile (no rows read).",
+    "The catalog does not define units_sold (scoops, tubs or kg), says nothing on VAT treatment of revenue_eur, and says nothing on returns, voids or discounts.",
+    "The catalog does not say whether zero-sale days are stored as zero rows or are absent. Closed days cannot be told apart from no-sale days from this table alone. The same applies to the migration gap, where absence is documented only by the wiki.",
+    "Timing mismatch to note: the till replacement ended 2024-03-10 but the code change is dated 2024-04-01, so rows between 2024-03-11 and 2024-03-31 may still use old codes. This is inferred from the two wiki dates and is not confirmed.",
+    "Freshness: catalog temporal_coverage.end is null and last_refreshed is 2026-10-14, which is after the recent window (ends 2026-03-31). So the window should be loaded, but completeness, late loading or restatements were not verified. The catalog was exported 2026-10-14, so its freshness is about 7 weeks older than today (2026-12-02).",
+    "Catalog says the data covers 2022-01-01 onward. The use case needs 2023-06-01 to 2026-03-31, which is inside that range, apart from the documented gap.",
+    "The data is classified confidential and accessed by request, so use needs approval from Retail Operations."
+  ],
+  "provenance": [
+    {
+      "claim": "Schema, owner, steward, status, classification, grain, coverage start, refresh cadence, last refreshed, row count and access method",
+      "evidence": "get_catalog_entry('sales.daily_by_product')"
+    },
+    {
+      "claim": "No rows or sales 2024-02-05 to 2024-03-10 (till replacement); days are missing, not zero",
+      "evidence": "read_wiki_page('till_migration_2024'), last_edited 2024-03-12"
+    },
+    {
+      "claim": "Product codes changed from 2024-04-01, no mapping table exists, and sales.products lists current codes only",
+      "evidence": "read_wiki_page('product_codes_2024'), last_edited 2024-04-02"
+    },
+    {
+      "claim": "Wiki backlinks for the entry are only till_migration_2024; product_codes_2024 was supplied by the candidate and not listed as a backlink",
+      "evidence": "get_catalog_entry('sales.daily_by_product') field wiki_backlinks"
+    },
+    {
+      "claim": "Licence is internal, not applicable for commercial use",
+      "evidence": "Internal-source rule; catalog entry has classification 'confidential' and no licence field"
+    },
+    {
+      "claim": "Geography is northern Italy and the windows and needs come from the use case",
+      "evidence": "use_case_spec UC2 (geography.primary IT, windows, needs N1/N2)"
+    }
+  ],
+  "unknowns": [
+    "Whether revenue_eur is net or gross of VAT",
+    "Definition of units_sold (scoops, tubs, kg)",
+    "Whether returns, voids and discounts are included",
+    "Whether zero-sale days are stored as zero rows or are absent",
+    "Whether the table covers a single shop or several",
+    "Actual completeness of the recent window (2025-06-01 to 2026-03-31) and any late loading",
+    "Whether other gaps exist besides 2024-02-05 to 2024-03-10",
+    "Which product codes and how many are affected by the 2024 change, and whether rows 2024-03-11 to 2024-03-31 use old or new codes",
+    "Whether any mapping of old to new codes exists outside the catalog and wiki",
+    "Licence terms other than the internal classification",
+    "Actual file or table size in bytes",
+    "Whether the last_refreshed date of 2026-10-14 is still current as of 2026-12-02"
+  ],
+  "canonical_ref": null,
+  "sample_findings": []
+}
