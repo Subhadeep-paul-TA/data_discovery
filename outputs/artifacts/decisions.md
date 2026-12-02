@@ -5,13 +5,13 @@ One row per suggestion you accepted, rejected or revised, with your reason. Use 
 
 | Suggestion (publisher, URL) | Need, window | Decision | Reason |
 |---|---|---|---|
-| S1: Our World in Data on GitHub (data: Health Effects Institute, State of Global Air 2017), https://github.com/owid/owid-datasets/blob/master/datasets/Absolute%20deaths%20from%20ambient%20PM2.5%20air%20pollution-%20State%20of%20Global%20Air/datapackage.json | N6, prototype | accept | Links are working, and the data looks validated and truatable. |
-| S2: Our World in Data (IHME GBD), https://ourworldindata.org/grapher/absolute-number-of-deaths-from-ambient-particulate-air-pollution?tab=map | N6, prototype | accept | Links are working, and the data looks validated and truatable. |
-| S3: European Environment Agency, https://sdi.eea.europa.eu/catalogue/srv/api/records/258fa83c-dec6-4d88-b1fb-959f2d90008f | N6, prototype | reject | Link not working, redirects to different website completely unrealted. |
-| S4: Meteostat, station Milano/Linate (16080), https://meteostat.net/en/station/16080 | N3, prototype and production | accept | Links are working, and the data looks validated and truatable. |
-| S5: NOAA NCEI, Integrated Surface Database (ISD), https://www.ncei.noaa.gov/products/land-based-station/integrated-surface-database | N3, prototype and production | accept | Links are working, and the data looks validated and truatable. |
+| S1: Our World in Data on GitHub (data: Health Effects Institute, State of Global Air 2017), https://github.com/owid/owid-datasets/blob/master/datasets/Absolute%20deaths%20from%20ambient%20PM2.5%20air%20pollution-%20State%20of%20Global%20Air/datapackage.json | N6, prototype | accept | Links are working, and the data looks validated and trustable. |
+| S2: Our World in Data (IHME GBD), https://ourworldindata.org/grapher/absolute-number-of-deaths-from-ambient-particulate-air-pollution?tab=map | N6, prototype | accept | Links are working, and the data looks validated and trustable. |
+| S3: European Environment Agency, https://sdi.eea.europa.eu/catalogue/srv/api/records/258fa83c-dec6-4d88-b1fb-959f2d90008f | N6, prototype | reject | Link not working, redirects to different website completely unrelated. |
+| S4: Meteostat, station Milano/Linate (16080), https://meteostat.net/en/station/16080 | N3, prototype and production | accept | Links are working, and the data looks validated and trustable. |
+| S5: NOAA NCEI, Integrated Surface Database (ISD), https://www.ncei.noaa.gov/products/land-based-station/integrated-surface-database | N3, prototype and production | accept | Links are working, and the data looks validated and trustable. |
 
-Decisions and reasons dictated by the learner on 2026-11-26 and transcribed word for word by Claude. The learner also stated: "Inspected and checked the data".
+Decisions and reasons dictated by the learner on 2026-11-26 and transcribed word for word by Claude. The learner also stated: "Inspected and checked the data". At the learner's request on 2026-12-02, Claude corrected two spellings in these reasons ("truatable" to "trustable" four times, "unrealted" to "unrelated" once); the wording is otherwise unchanged.
 The suggestions come from six searches with `scripts/web_search.py`, saved verbatim in `outputs/artifacts/step2b_searches_UC1.md`. The accepted links were appended to `outputs/UC1/links.json`, with the reason as `note`.
 
 Host check (Step 2b item 5; manual `inspect_dataset_link` runs, saved in `outputs/artifacts/inspect_UC1_S*.txt`):
@@ -41,11 +41,13 @@ Exact hosts only. For each host: what it provides and why a broader domain is no
 
 | Host added | Needed for (source, page) | Why nothing broader | Date |
 |---|---|---|---|
-| `ec.europa.eu` | `link.europa_sdg_11_52_099aa6`: API https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/sdg_11_52?format=JSON&lang=EN&geo=IT; metadata page https://ec.europa.eu/eurostat/cache/metadata/en/sdg_11_52_esmsip2.htm; copyright notice https://ec.europa.eu/eurostat/en/help/copyright-notice | | 2026-11-27 |
+| `ec.europa.eu` | `link.europa_sdg_11_52_099aa6`: API https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/sdg_11_52?format=JSON&lang=EN&geo=IT; metadata page https://ec.europa.eu/eurostat/cache/metadata/en/sdg_11_52_esmsip2.htm; copyright notice https://ec.europa.eu/eurostat/en/help/copyright-notice | Based on Eurostat data (SDG 11.52), Italy experiences thousands of premature deaths annually due to long-term exposure to fine particulate matter (PM2.5). These micro-particles penetrate deep into human lungs, causing harmful inflammation and severely exacerbating existing heart and respiratory conditions. The initial query specifically targeted Italy using the geographical parameter (geo=IT), restricting the scope to that country rather than covering the broader European Union dataset. | 2026-11-27 |
+
+The *Why nothing broader* text is the learner's, dictated on 2026-12-02 and transcribed word for word by Claude.
 
 Hosts you chose **not** to add, and why:
 - `ourworldindata.org` (S2), `meteostat.net` (S4), `www.ncei.noaa.gov` (S5): each refused with `DOMAIN_NOT_ALLOWLISTED` by `inspect_dataset_link` on 2026-11-26 (`outputs/artifacts/inspect_UC1_S2.txt`, `inspect_UC1_S4.txt`, `inspect_UC1_S5.txt`). Learner's decision, dictated on 2026-11-26 and transcribed word for word: "S2, S4, S5 :- don't add it. Reject all requests to S2, S4, S5."
-- `catalog.data.gov` (Chicago, `link.data_open_air_chicago_hour_aggre_d4970b`): refused with `DOMAIN_NOT_ALLOWLISTED` by `inspect_dataset_link` on 2026-11-26 (`outputs/artifacts/inspect_link.data_open_air_chicago_hour_aggre_d4970b.txt`).
+- `catalog.data.gov` (Chicago, `link.data_open_air_chicago_hour_aggre_d4970b`): refused with `DOMAIN_NOT_ALLOWLISTED` by `inspect_dataset_link` on 2026-11-26 (`outputs/artifacts/inspect_link.data_open_air_chicago_hour_aggre_d4970b.txt`). Learner's reason, dictated on 2026-12-02 and transcribed word for word: "The Chicago open-air dataset inspection failed on 2026-11-26 because catalog.data.gov was not included in the inspect_dataset_link domain allowlist. The request was rejected by domain-level access validation, rather than due to a confirmed problem with the dataset itself. Resolution requires reviewing the allowlist and explicitly authorizing the domain if it meets the applicable security policy."
 - `europa.eu`: the parent domain of `ec.europa.eu`. The G6 test rejects it as too broad (`tests/test_learner_gaps.py:173`).
 - `doi.org`: DOI links appear on the UCI page (10.24432/C59K5F) and in the Eurostat response (10.2908/SDG_11_52).
 - `nagerholidays.com`: the G6 planning notes (`planning/work_notes/review_G6_allowlist_live_probe.md`) record that the Nager.Date docs page (https://date.nager.at/Api) redirects there. It has not appeared in any trace in this repo.

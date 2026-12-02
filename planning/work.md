@@ -39,7 +39,7 @@
 | **WORK** (this file) | `REPO/planning/work.md` (moved here from BUNDLE on 2026-11-25, so it is versioned in git) | Update §1 and §2 at the end of every session |
 | **NOTES** | `REPO/planning/work_notes/*.md` | 5 deep-review reports: G1, G3, G4/G5, G6 with live probes, orchestration/gate/check |
 | **WORKSHEET** | `REPO/planning/DECISION_WORKSHEET.md` | Every decision you must make: options to tick, and [YOU WRITE: …] placeholders for your own text |
-| **REPO** | `~/projects/data-discovery` (= `/home/subhadeep/projects/data-discovery`) | Your git clone of `https://github.com/Subhadeep-paul-TA/data_discovery.git`. The local folder name uses a hyphen; the GitHub repo name uses an underscore. **All work happens here.** Created 2026-11-23 (P1). |
+| **REPO** | `/mnt/d/Files/data-discovery` (Windows `D:\Files\data-discovery`) | Your git clone of `https://github.com/Subhadeep-paul-TA/data_discovery.git`. The local folder name uses a hyphen; the GitHub repo name uses an underscore. **All work happens here.** Created 2026-11-23 (P1) at `/home/subhadeep/projects/data-discovery`; moved here on 2026-12-02. This Windows drive shows every file as mode 777, so git's `core.fileMode` is off for this repo and `.env` cannot be 600. |
 
 ### Rules for every Claude Code session
 1. **Work only in REPO.** Read BUNDLE only for reference.
@@ -81,10 +81,11 @@ Tick each box as it is finished (◐ = partly done). The "Session" column says w
 
 **Your open to-dos:**
 - Worksheet A–C filled; B6 = No; B4 fixed on 2026-11-25 (your reasons and the coordinates are back). Sections D–N come with their phases.
-- Run `git push` from `~/projects/data-discovery` (you chose: push now, make it private later).
+- Run `git push` from REPO (you chose: push now, make it private later).
 - Done 2026-11-26: your B4 Milan text is in `outputs/artifacts/decisions.md` → "Other decisions".
 - Done 2026-11-26: P4. Your G1 and G3 edge cases are in `decisions.md`; worksheet E1–E13 ticked.
-- Done 2026-12-01: P5a and P5b. `ec.europa.eu` is on the allowlist, and your gate decisions are in `outputs/UC1/gate_decisions.json` (pre-check: no problems). Still yours to write in `decisions.md` → "G6": *why nothing broader* for `ec.europa.eu`, and a reason in your own words for not adding `catalog.data.gov` (done-when of the G6 section task in `work_notes/review_G6_allowlist_live_probe.md` → TASKS).
+- Done 2026-12-01: P5a and P5b. `ec.europa.eu` is on the allowlist, and your gate decisions are in `outputs/UC1/gate_decisions.json` (pre-check: no problems). On 2026-12-02 you dictated both G6 texts (*why nothing broader* for `ec.europa.eu`, and your reason for not adding `catalog.data.gov`); they are transcribed word for word in `decisions.md` → "G6".
+- Done 2026-12-02: the repo moved to `/mnt/d/Files/data-discovery` (§0 REPO). Your P6 choices: CLI smoke test yes; Chicago dry run yes (worksheet F6); two 5-hour windows (P6a: pre-flight and UC1; P6b: UC2); the CLI version is held only if an error comes up. `claude_instructions_guidelines.md` stays local (`.git/info/exclude`).
 
 | ☐/☑ | Phase | Assignment task | Main owner | Session | Needs gateway? |
 |---|---|---|---|---|---|
@@ -96,7 +97,7 @@ Tick each box as it is finished (◐ = partly done). The "Session" column says w
 | ☑ | **P4** Close G1, G3, G4. **Done 2026-11-26** (suite: 50 passed, 2 failed = G5, G6; your G1 and G3 edge cases are in `decisions.md`) | Task 5 | Claude implements, **you review diffs** | NEW (recommended) | no |
 | ☑ | **P5a** Inspect links without the LLM, G6 allowlist. **Done 2026-12-01** (suite: 51 passed, 1 failed = G5; only `ec.europa.eu` added; two G6 texts of yours still open, see the to-dos above) | Tasks 4 + 6 (G6) | Claude inspects, **you decide** | same as P4, or NEW | no |
 | ☑ | **P5b** Your `gate_decisions.json` and the pre-check. **Done 2026-12-01** (7 links: 4 accepted, 3 rejected; pre-check: no problems) | Task 4 | **You write** | any | no |
-| ☐ | **P6** Open-Meteo city, full runs UC1 + UC2 (baseline, before G5) | Task 7 | Claude runs, **you choose the city** | NEW | **yes** |
+| ☐ | **P6** Open-Meteo city, full runs UC1 + UC2 (baseline, before G5) | Task 7 | Claude runs, **you choose the city** | NEW ×2: **P6a** (pre-flight, UC1) and **P6b** (UC2), one 5-hour window each | **yes** |
 | ☐ | **P7** G7: find, fix and re-run one real agent failure | Task 8 | Claude investigates, **you pick** | NEW | **yes** |
 | ☐ | **P8** G5 calibration rules, assess re-runs, before/after | Task 6 (G5) | **You decide the rules**, Claude transcribes and runs | NEW | **yes** |
 | ☐ | **P9** Memo reviews, sign-off, `check` | Task 9 | **You write**, Claude gathers evidence and runs check | NEW | no (check) |
@@ -134,7 +135,8 @@ Tick each box as it is finished (◐ = partly done). The "Session" column says w
 | 2026-11-26 | S3 continued | P4 G4 | Three rules in `discovery_agent/risk_rules.py`, one at a time, each confirmed by you. `rule_temporal_coverage`: skips static grain, an unknown start, or an end that is not a real date; a null end counts to as_of; inclusive day fractions per target window; all zero → one COV-OUT-OF-WINDOW, else any below 0.95 → one COV-PARTIAL-WINDOW naming the short windows; FRS-STALE before as_of minus 5 calendar years (cut-off 2021-10-15; 29 Feb → 28 Feb); evidence names the source dates, windows, days and percentages. `rule_grain`: strict GRAIN_ORDER comparison, one flag naming each too-coarse need; event, static and unknown never fire. `rule_metadata_contradiction`: declared False/"no"/"false" only; documentation_excerpts, then quality_notes; label form and negations removed first; vocabulary includes -200/-999/-9999 sentinels and a quoted '?'. `_d()` now rejects non-strings (a dict date raised KeyError on Python 3.12). Review workflows (ultracode): rule 1 two rounds (round 1 lost 20 of 27 agents to the usage limit; round 2, 11 agents, at most 4 at a time) found 4 real problems, all fixed; rule 2: 3 reviewers, 0 findings; rule 3: review still running at commit time. Checks: `-k g4` 7 passed; suite 50 passed / 2 failed (G5, G6); `tests/` and `config/` unchanged. | You: fix the G1/G3 text in `decisions.md`; tick E10–E13. Next: **P5a** (inspect the links without the LLM; G6). |
 | 2026-11-26 | S3 continued | P4 G4 follow-up | The rule-3 review ran in two rounds; the 5-hour limit cut off part of each, and Claude reproduced those findings by hand. Fixed in `rule_metadata_contradiction`: a list after a negation ("no missing or null values", "no missing/NaN values", "no missing values (NaN)") raised a false major flag (already in `b7083a6`); contractions ("doesn't", "aren't") were not negations, and "isn't only" is now guarded like "not only"; the label form now needs its "?" or ":" and accepts every gap noun, so "Missing data no longer occurs" fires and a 1 MB run of blanks no longer stalls (over 20 s → 0.24 s); "0" and "0.0%" count as zero, "0.5%" does not; the evidence quotes the text around the match. You chose option A: a negation may reach over up to two words, verbs included, so "We did not impute missing values" on its own stays quiet. Known limits kept: "No missing, null, or NaN values" (comma before "or") and "neither missing nor null values" still raise a false flag. Checks: 61 phrases as intended; `-k g4` 7 passed; suite 50 passed / 2 failed (G5, G6); `tests/` and `config/` unchanged. | You: fix the G1/G3 text in `decisions.md`; tick E10–E13. Next: **P5a**. |
 | 2026-11-26 | S3 continued | P4 close | Your G1 and G3 edge cases are in `decisions.md` → "G1 and G3", one per bullet. At your request Claude moved your texts onto their lines word for word, dropping only the template question, the worksheet's E9 label and your "The G3 edge case" title line. Also at your request, it replaced one phrase in the G1 text: "The register(`config/external_sources_register.json`)" became "The catalog record (`outputs/<ID>/records/<source_id>.json`)". Every claim in both texts was checked against the code and the G3 summary run. Worksheet E1–E13 ticked by you. **P4 done.** | `git push` when you want. Next: **P5a** in a NEW session (inspect the links without the LLM; G6). |
-| 2026-11-26 to 2026-12-01 | S4 (Claude Code, in REPO) | P5a, P5b | **P5a.** The three UC1 links were inspected without the LLM (`tool inspect_dataset_link`, each run once, 2026-11-26). UCI: ok, served from the Step 0 cache with no live request. Eurostat and Chicago: refused with `DOMAIN_NOT_ALLOWLISTED` before any request. The Chicago output is kept for TC-017 and is never run again; the CLI writes no trace, so the Chicago counter above stays 0. Also `sample_data_file` on the UCI `data.csv`. G6 (2026-11-27): at your request, `ec.europa.eu` is the only host added, and the six existing entries are unchanged; `-k g6` 2 passed. Eurostat was re-inspected once after G6 (one live GET, HTTP 200, no redirect; `inspect_eurostat_after_g6.txt`): annual data for 2005 and 2007–2023, 36 of 36 cells filled, no warnings. 2006 is absent from the whole response, which confirms your G3 edge case. Overlap: the prototype window gets 94 of 391 days (2005 only), the production window none. `updated` (2025-12-09) is the dataset's update time, not the end of its data. `decisions.md` → G6: Claude pre-filled the evidence column. You chose five more hosts not to add (`catalog.data.gov`, `europa.eu`, `doi.org`, `nagerholidays.com`, `api.atmosdata.example`); their descriptions are Claude's wording, approved by you on 2026-12-01. Your S2/S4/S5 entry and your G3 text are unchanged. **P5b** (2026-12-01): Claude wrote `outputs/UC1/gate_decisions.json` at your request, with 7 entries in `links.json` order: accept UCI, Eurostat, Chicago and S1; reject S2, S4 and S5. The reasons are the L1–L7 text you pasted (a rewording of the facts Claude had listed), kept as it is at your request, with "you" changed to "I" in L4 and L5–L7. Checks: gate pre-check 7 links, 4 accepted, no problems (shortest reason 69 characters); suite 51 passed / 1 failed (G5). Commit `4582028`. **P5 done.** | You: in `decisions.md` → G6, write *why nothing broader* for `ec.europa.eu` and a reason in your own words for not adding `catalog.data.gov`; `git push` when you want. Next: **P6** in a NEW session (full runs UC1 + UC2; needs the model). |
+| 2026-11-26 to 2026-12-01 | S4 (Claude Code, in REPO) | P5a, P5b | **P5a.** The three UC1 links were inspected without the LLM (`tool inspect_dataset_link`, each run once, 2026-11-26). UCI: ok, served from the Step 0 cache with no live request. Eurostat and Chicago: refused with `DOMAIN_NOT_ALLOWLISTED` before any request. The Chicago output is kept for TC-017 and is never run again; the CLI writes no trace, so the Chicago counter above stays 0. Also `sample_data_file` on the UCI `data.csv`. G6 (2026-11-27): at your request, `ec.europa.eu` is the only host added, and the six existing entries are unchanged; `-k g6` 2 passed. Eurostat was re-inspected once after G6 (one live GET, HTTP 200, no redirect; `inspect_eurostat_after_g6.txt`): annual data for 2005 and 2007–2023, 36 of 36 cells filled, no warnings. 2006 is absent from the whole response, which confirms your G3 edge case. Overlap: the prototype window gets 94 of 391 days (2005 only), the production window none. `updated` (2025-12-09) is the dataset's update time, not the end of its data. `decisions.md` → G6: Claude pre-filled the evidence column. You chose five more hosts not to add (`catalog.data.gov`, `europa.eu`, `doi.org`, `nagerholidays.com`, `api.atmosdata.example`); their descriptions are Claude's wording, approved by you on 2026-12-01. Your S2/S4/S5 entry and your G3 text are unchanged. **P5b** (2026-12-01): Claude wrote `outputs/UC1/gate_decisions.json` at your request, with 7 entries in `links.json` order: accept UCI, Eurostat, Chicago and S1; reject S2, S4 and S5. The reasons are the L1–L7 text you pasted, kept as it is at your request, with "you" changed to "I" in L4 and L5–L7. Checks: gate pre-check 7 links, 4 accepted, no problems (shortest reason 69 characters); suite 51 passed / 1 failed (G5). Commit `4582028`. **P5 done.** | You: in `decisions.md` → G6, write *why nothing broader* for `ec.europa.eu` and a reason in your own words for not adding `catalog.data.gov`; `git push` when you want. Next: **P6** in a NEW session (full runs UC1 + UC2; needs the model). |
+| 2026-12-02 | S5 (Claude Code, in REPO, new folder) | Relocation, P6 prep | The repo moved to `/mnt/d/Files/data-discovery`, a Windows drive. The relocation checks passed: HEAD `0d19a48`, 0 unpushed, the venv recreated, pytest 51 passed / 1 failed (G5), and the caches and `outputs/UC1` intact. The drive shows every file as mode 777, so git saw 109 mode-only changes: at your choice, `core.fileMode` is now off (repo-local), and `.env` cannot be 600 (it holds no tokens). 13 path lines in `planning/` were updated (§0 REPO and the commands; history rows kept). Your two G6 texts are transcribed word for word into `decisions.md`. At your request, two spellings in your Step 2b reasons were corrected in `decisions.md` and in the 4 notes in `outputs/UC1/links.json`; the gate pre-check again gives 7 links, 4 accepted, no problems. `claude_instructions_guidelines.md` stays local (`.git/info/exclude`). Your P6 choices: smoke test yes, Chicago dry run yes (worksheet F6), two 5-hour windows, and the CLI version held only if an error comes up. `claude --version` = 2.1.334. | Next: **P6a** (pre-flight, smoke test, Chicago dry run, UC1) in a NEW session at the start of a fresh 5-hour window, then **P6b** (UC2) in the next window. The prompts are in `.claude_memory/docs_vault/phase_prompts/` (`P6a_UC1_window1.md`, `P6b_UC2_window2.md`). |
 
 ---
 
@@ -272,7 +274,7 @@ From 2026-11-25, your decisions live in `planning/DECISION_WORKSHEET.md`. So far
 ### This machine (checked 2026-11-18)
 | Item | State | Consequence |
 |---|---|---|
-| OS | WSL2 Ubuntu 22.04. The bundle is on `/mnt/c` (slow; every file shows as mode 777). | Put the repo in `~/projects` and normalise file modes (P1) |
+| OS | WSL2 Ubuntu 22.04. The bundle is on `/mnt/c` (slow; every file shows as mode 777). | Put the repo in `~/projects` and normalise file modes (P1). **Since 2026-12-02 REPO is on `/mnt/d`** (also mode 777): git's `core.fileMode` is off and `.env` cannot be 600 (§0 REPO). |
 | Python | miniconda 3.12.4. `anthropic` is **not installed**; jsonschema and pytest are | Use a venv (P1). 3.12 is fine (3.10+ is required). |
 | git | 2.34.1. `user.name` and `user.email` are set. Credential helper = Windows **Git Credential Manager** (HTTPS push opens a browser login). **No SSH keys.** `init.defaultBranch` is not set (would default to `master`). | Use HTTPS. Set the default branch to `main` (P1). |
 | `gh` CLI | **not installed** | Open the PR in the GitHub web UI, or `sudo apt install gh` |
@@ -313,7 +315,7 @@ From 2026-11-25, your decisions live in `planning/DECISION_WORKSHEET.md`. So far
   Recommended: make the repo **private** first (GitHub → repo → Settings → General → Danger Zone → Change repository visibility → Private). Then add the instructor as a collaborator when you open the PR. Keep it public only if the program allows that.
 - **Then push.** On 2026-11-23 you decided to push now and make the repo private later. Anything pushed while it is public can be copied or cached before you switch. Windows Git Credential Manager asks you to log in the first time:
   ```bash
-  cd ~/projects/data-discovery
+  cd /mnt/d/Files/data-discovery
   git push -u origin main
   git push -u origin work/data-discovery
   ```
@@ -372,7 +374,7 @@ git push -u origin work/data-discovery
 - `git log --oneline` shows the 2 commits.
 - `git check-ignore .env` prints `.env`, so it is ignored.
 
-**Then open VS Code on the repo:** `code ~/projects/data-discovery`, and select the `.venv` interpreter. Every later session starts from there, so `CLAUDE.md` and the skill are loaded.
+**Then open VS Code on the repo:** `code /mnt/d/Files/data-discovery`, and select the `.venv` interpreter. Every later session starts from there, so `CLAUDE.md` and the skill are loaded.
 
 **Commit cadence afterwards.** Commit at the end of every phase, and push now and then. The git history doubles as before/after evidence.
 
@@ -547,7 +549,7 @@ Dependencies:
 | | |
 |---|---|
 | Who | Claude designs and implements. **You** approve the design and review the diff. |
-| Session | **NEW**, opened in REPO (`code ~/projects/data-discovery`, select the `.venv` interpreter) |
+| Session | **NEW**, opened in REPO (`code /mnt/d/Files/data-discovery`, select the `.venv` interpreter) |
 | Needs | P1 done (pushing is not required for P1b). Your Claude Code login. |
 | Produces | `discovery_agent/llm_claude_code.py`; a small backend switch (factory) where the pipeline builds its LLM; `.env` with `export DISCOVERY_BACKEND=claude-code` and `export DISCOVERY_MODEL=claude-sonnet-5-5` (gitignored); a smoke-test run in a temp folder (never in `outputs/`); a facts list for your instructor email (worksheet B2) |
 | You review | The agent loop, tools, validators, trace and transcripts are unchanged. The default path behaves as before. The tests are still 52 collected (20 failed, 32 passed before the gaps). Each call runs in an empty temp folder with no tools and no MCP. The trace shows `llm_call` events with token counts. The prompt text is never written to the trace. |
@@ -758,7 +760,7 @@ Read planning/work.md §0, §7, §11, §12 and §9-P6.
    and list suspected profiler misreads as possible G7 candidates. Do not fix anything yet.
 Update work.md §1/§2 (+ the Chicago counter) and commit "P6: run 1 UC1+UC2 (pre-G5 baseline)".
 ```
-> **Optional safety step before step 3:** profile only the Chicago link into a scratch `--out` folder to see whether the profiler retries the refused host. If it retries, that is your G7, and you fix it *before* the real run. Ask Claude for "a Chicago dry run in a mktemp --out folder with copies of candidates.json, links.json and gate_decisions.json". It costs a few model calls.
+> **Optional safety step before step 3:** profile only the Chicago link into a scratch `--out` folder to see whether the profiler retries the refused host. If it retries, that is your G7, and you fix it *before* the real run. Ask Claude for "a Chicago dry run in a `.claude_memory/scratchpads/p6/chicago_dryrun` --out folder (gitignored; never /tmp) with copies of candidates.json, links.json and gate_decisions.json". It costs a few model calls.
 
 ---
 
@@ -846,7 +848,7 @@ The traced-conclusion field must be **non-null and reachable through dict keys o
 **Why a separate worktree.** Re-running plan and scout for UC2 inside REPO would overwrite the scored `outputs/UC2` and force you to redo the UC2 review, sign-off and check. The fresh session must also **not** have `scripts/web_search.py` (the doc requires you to regenerate it and record that) and must **not** be pointed at work.md. It gets only the skill and the README.
 
 ```bash
-cd ~/projects/data-discovery && git switch work/data-discovery && git status   # clean tree first
+cd /mnt/d/Files/data-discovery && git switch work/data-discovery && git status   # clean tree first
 git worktree add -b reuse-check ../dd-reuse HEAD
 cd ../dd-reuse
 rm -f scripts/web_search.py && rm -rf outputs/UC2 planning  # fresh project for UC2: no search script, no UC2 outputs, no plan
@@ -861,7 +863,7 @@ code .                                                    # NEW Claude Code sess
 | Steps | 1. `/data-discovery-agent Run Steps 0–2b for UC2.` 2. When it stops for the missing `scripts/web_search.py`, regenerate it with the README prompt. This is a **missing input**; record it. 3. Decide each suggestion yourself. 4. If you accept a link: create `outputs/UC2/links.json`, write your own `gate_decisions.json`, add an allowlist host if needed (with a justification), and profile it: `--from-stage profile --links-file outputs/UC2/links.json --no-input`. 5. If **none** survives your check, record "none accepted" and stop. UC2's unmet need is usually N2, the internal code mapping, which no public dataset can fill. |
 | Record | (a) which steps could not be followed as written, and what was missing; (b) which inputs a data scientist would replace for a new project; (c) values hard-coded for UC1 or UC2 that you found and changed |
 | Bring back to REPO | Add a "Reuse check (UC2, fresh session)" subsection to `outputs/artifacts/decisions.md`. Optionally copy evidence into `outputs/artifacts/reuse_check_UC2/` (step0_checks, candidates.json, run_summary.json). If a step failed because of the skill, fix the skill in REPO (P10 files) and note it. |
-| Clean up | `cd ~/projects/data-discovery && git worktree remove ../dd-reuse --force && git branch -D reuse-check` |
+| Clean up | `cd /mnt/d/Files/data-discovery && git worktree remove ../dd-reuse --force && git branch -D reuse-check` |
 | Done when | Answers are drafted for the three README reuse questions, and the evidence is in REPO |
 
 ---
@@ -1188,7 +1190,7 @@ Paths are relative to REPO. ✍ means it must be in **your own words**.
 ## 15. Packaging and submission
 **Secret scan.** It never prints the token; exit code 1 means no match.
 ```bash
-cd ~/projects/data-discovery
+cd /mnt/d/Files/data-discovery
 set -a && . ./.env && set +a
 grep -rIlF -f <(printenv ANTHROPIC_AUTH_TOKEN) --exclude-dir=.git --exclude-dir=.venv --exclude=.env . ; echo "exit=$?"
 git log -p --all | grep -cF -f <(printenv ANTHROPIC_AUTH_TOKEN)      # expect 0
@@ -1198,7 +1200,7 @@ git log -p --all | grep -cF -f <(printenv ANTHROPIC_AUTH_TOKEN)      # expect 0
 ```bash
 python - <<'EOF'
 import os, zipfile, pathlib
-repo = pathlib.Path.home() / "projects" / "data-discovery"
+repo = pathlib.Path("/mnt/d/Files/data-discovery")
 name = "806637_Subhadeep_Paul_data_discovery"
 out = pathlib.Path.home() / f"{name}.zip"
 skip_dirs = {".git", ".venv", "venv", ".cache", "__pycache__", ".pytest_cache", ".vscode", ".idea", "planning"}

@@ -10,7 +10,7 @@ Everything **you** have to decide or write for this assignment, in the order you
 - **When:** each item names the phase it is needed in (P1b … P13; the phase list is in `planning/work.md` §1) and the file where the answer ends up. Items marked "after Px" depend on results you have not seen yet.
 
 **Where things stand (2026-11-25)**
-- **Your repo:** `~/projects/data-discovery`, on GitHub as `Subhadeep-paul-TA/data_discovery`, which is currently **public**.
+- **Your repo:** `/mnt/d/Files/data-discovery`, on GitHub as `Subhadeep-paul-TA/data_discovery`, which is currently **public**.
   - `main` holds the untouched starter code.
   - Your work is on the branch `work/data-discovery`.
 - **Done:**
@@ -19,7 +19,7 @@ Everything **you** have to decide or write for this assignment, in the order you
   - this `planning/` folder (the plan, the review notes, this worksheet).
 - **Next:** a new Claude Code session builds the "Claude Code backend" (phase P1b). No gateway credentials were provided, so the pipeline's agents will call Claude through the `claude` command instead.
 - **To continue:**
-  1. In a WSL terminal, run `code ~/projects/data-discovery`.
+  1. In a WSL terminal, run `code /mnt/d/Files/data-discovery`.
   2. Start a new Claude Code session.
   3. Paste the prompt from the "### P1b" section of `planning/work.md`.
 
@@ -205,13 +205,13 @@ Claude implements these; you approve the choices and review every change.
 - [ ] Yes, this exact host only *(Recommended; a test requires it)*
 - [ ] No
 
-[YOU WRITE: what ec.europa.eu provides and why a broader domain is not needed]
+[Given in chat on 2026-12-02; transcribed word for word into decisions.md → G6 table, *Why nothing broader*.]
 
 **F2. Hosts you choose not to add.** Write one reason each; this goes into decisions.md → "G6".
 
 | Host | Your reason |
 |---|---|
-| `catalog.data.gov` (the Chicago link) | [YOU WRITE] |
+| `catalog.data.gov` (the Chicago link) | [Given in chat on 2026-12-02; transcribed word for word into decisions.md → G6, hosts not added.] |
 | `europa.eu` | [YOU WRITE] |
 | `commission.europa.eu` | [YOU WRITE] |
 | `www.eea.europa.eu` (Eurostat's upstream data provider) | [YOU WRITE] |
@@ -249,7 +249,7 @@ Chicago:
 Each accepted Step 2b suggestion: accept / reject, with [YOU WRITE: reason]
 
 **F6. Test the Chicago link once in a scratch folder before the real UC1 run?** This shows whether the agent retries the refused host. Three refusals of the same URL would make the self-check fail permanently.
-- [ ] Yes. It costs a few model calls *(Recommended)*
+- [x] Yes. It costs a few model calls *(Recommended)* (decided in chat on 2026-12-02)
 - [ ] No
 
 ---

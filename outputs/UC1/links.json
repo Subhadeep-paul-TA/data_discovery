@@ -38,7 +38,7 @@
     "target_windows": [
       "prototype"
     ],
-    "note": "Links are working, and the data looks validated and truatable."
+    "note": "Links are working, and the data looks validated and trustable."
   },
   {
     "url": "https://ourworldindata.org/grapher/absolute-number-of-deaths-from-ambient-particulate-air-pollution?tab=map",
@@ -48,7 +48,7 @@
     "target_windows": [
       "prototype"
     ],
-    "note": "Links are working, and the data looks validated and truatable."
+    "note": "Links are working, and the data looks validated and trustable."
   },
   {
     "url": "https://meteostat.net/en/station/16080",
@@ -59,7 +59,7 @@
       "prototype",
       "production"
     ],
-    "note": "Links are working, and the data looks validated and truatable."
+    "note": "Links are working, and the data looks validated and trustable."
   },
   {
     "url": "https://www.ncei.noaa.gov/products/land-based-station/integrated-surface-database",
@@ -70,6 +70,6 @@
       "prototype",
       "production"
     ],
-    "note": "Links are working, and the data looks validated and truatable."
+    "note": "Links are working, and the data looks validated and trustable."
   }
 ]
